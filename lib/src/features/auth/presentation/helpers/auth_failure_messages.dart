@@ -1,0 +1,50 @@
+import 'package:easy_localization/easy_localization.dart';
+
+import 'package:cources/src/features/auth/presentation/providers/auth_bloc.dart';
+import 'package:cources/src/utils/failure.dart';
+
+/// Maps typed transport failures to safe, localized auth copy.
+///
+/// Backend validation messages are shown only for 422 responses; transport
+/// errors never leak Dio/URL/stack details into the UI.
+String authFailureMessage(Failure failure, AuthOperation operation) {
+  return switch (failure) {
+    AccessExpiredFailure() => 'auth.error_generic'.tr(),
+    NetworkFailure() => 'auth.error_network'.tr(),
+    TimeoutFailure() => 'auth.error_timeout'.tr(),
+    RateLimitFailure() => 'auth.error_rate_limit'.tr(),
+    ForbiddenFailure() => 'auth.error_forbidden'.tr(),
+    BadRequestFailure() ||
+    NotFoundFailure() ||
+    ConflictFailure() ||
+    PayloadTooLargeFailure() ||
+    UnsupportedMediaTypeFailure() =>
+      'auth.error_generic'.tr(),
+    UnauthorizedFailure() => _unauthorizedMessage(operation),
+    ValidationFailure(:final message)
+        when operation == AuthOperation.verifyEmail &&
+            message.startsWith('Email is not verified yet') =>
+      'auth.verification_pending'.tr(),
+    ValidationFailure(:final message) =>
+      message.trim().isEmpty ? 'auth.error_validation'.tr() : message.trim(),
+    ServerFailure() => 'auth.error_server'.tr(),
+    BackendUnavailableFailure() => 'auth.error_server'.tr(),
+    RequestCancelledFailure() => 'auth.error_generic'.tr(),
+    CacheFailure() => 'auth.error_generic'.tr(),
+    UnknownFailure() => 'auth.error_generic'.tr(),
+  };
+}
+
+String _unauthorizedMessage(AuthOperation operation) {
+  return switch (operation) {
+    AuthOperation.login => 'auth.invalid_credentials'.tr(),
+    AuthOperation.verifyEmail => 'auth.error_unauthorized'.tr(),
+    AuthOperation.resetPassword => 'auth.invalid_reset_token'.tr(),
+    AuthOperation.changePassword => 'auth.current_password_incorrect'.tr(),
+    AuthOperation.signup ||
+    AuthOperation.forgotPassword ||
+    AuthOperation.resendVerification ||
+    AuthOperation.updateProfile =>
+      'auth.error_unauthorized'.tr(),
+  };
+}
