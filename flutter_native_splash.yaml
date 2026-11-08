@@ -1,8 +1,8 @@
 flutter_native_splash:
-  color: "#FFFFFF"
-  image: assets/images/splash_logo.png
-  color_dark: "#FFFFFF"
-  image_dark: assets/images/splash_logo.png
+  color: "#FFF8E8"
+  image: assets/images/figma/splash_logo.png
+  color_dark: "#1A1214"
+  image_dark: assets/images/figma/splash_logo.png
   android: true
   ios: true
   web: false
@@ -10,8 +10,8 @@ flutter_native_splash:
   ios_content_mode: center
   fullscreen: false
   android_12:
-    color: "#FFFFFF"
-    color_dark: "#FFFFFF"
-    image: assets/images/splash_logo_android12.png
-    icon_background_color: "#FFFFFF"
-    icon_background_color_dark: "#FFFFFF"
+    color: "#FFF8E8"
+    color_dark: "#1A1214"
+    image: assets/images/figma/splash_logo_android12.png
+    icon_background_color: "#FFF8E8"
+    icon_background_color_dark: "#1A1214"

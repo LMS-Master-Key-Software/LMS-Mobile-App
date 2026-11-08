@@ -1,0 +1,11 @@
+{
+  "data": {
+    "name": "Candidate Name",
+    "email": "candidate@example.com",
+    "phone": "+201234567890",
+    "education": "BDS, 2024",
+    "is_newly_registered": false,
+    "profile_complete": true,
+    "assigned_level": 2
+  }
+}

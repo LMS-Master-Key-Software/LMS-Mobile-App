@@ -1,0 +1,9 @@
+{
+  "data": {
+    "id": "42",
+    "name": "Candidate Name",
+    "email": "candidate@example.com",
+    "status": "active",
+    "password_changed_at": "2026-11-04T19:12:00Z"
+  }
+}

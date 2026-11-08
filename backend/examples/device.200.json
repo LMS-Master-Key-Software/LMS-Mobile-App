@@ -1,0 +1,12 @@
+{
+  "data": {
+    "status": "current",
+    "registered_device": {
+      "name": "iPhone 16 Pro",
+      "platform": "iOS",
+      "model": "iPhone17,1"
+    },
+    "bound_at": "2026-10-01T08:00:00Z",
+    "reset_request": null
+  }
+}

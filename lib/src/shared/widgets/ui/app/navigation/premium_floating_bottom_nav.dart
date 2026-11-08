@@ -26,12 +26,15 @@ class PremiumFloatingBottomNav extends StatelessWidget {
     required this.onDestinationSelected,
     required this.labels,
     this.icons = defaultIcons,
-  }) : assert(labels.length == icons.length);
+    this.inactiveIcons,
+  })  : assert(labels.length == icons.length),
+        assert(inactiveIcons == null || labels.length == inactiveIcons.length);
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final List<String> labels;
   final List<IconData> icons;
+  final List<IconData>? inactiveIcons;
 
   static const List<IconData> defaultIcons = <IconData>[
     Icons.home_rounded,
@@ -89,6 +92,7 @@ class PremiumFloatingBottomNav extends StatelessWidget {
                       child: _PremiumNavItem(
                         index: index,
                         icon: icons[index],
+                        inactiveIcon: inactiveIcons?[index] ?? icons[index],
                         label: labels[index],
                         active: normalizedIndex == index,
                         primary: colors.primary,
@@ -117,6 +121,7 @@ class _PremiumNavItem extends StatelessWidget {
   const _PremiumNavItem({
     required this.index,
     required this.icon,
+    required this.inactiveIcon,
     required this.label,
     required this.active,
     required this.primary,
@@ -129,6 +134,7 @@ class _PremiumNavItem extends StatelessWidget {
 
   final int index;
   final IconData icon;
+  final IconData inactiveIcon;
   final String label;
   final bool active;
   final Color primary;
@@ -182,10 +188,18 @@ class _PremiumNavItem extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: active ? primary : Colors.transparent,
                     ),
-                    child: Icon(
-                      icon,
-                      size: iconSize,
-                      color: active ? context.colors.onPrimary : inactive,
+                    child: AnimatedSwitcher(
+                      duration: duration,
+                      switchInCurve: AppCurves.easeOutBack,
+                      switchOutCurve: AppCurves.smooth,
+                      transitionBuilder: (child, animation) =>
+                          ScaleTransition(scale: animation, child: child),
+                      child: Icon(
+                        active ? icon : inactiveIcon,
+                        key: ValueKey<bool>(active),
+                        size: iconSize,
+                        color: active ? context.colors.onPrimary : inactive,
+                      ),
                     ),
                   ),
                 ),

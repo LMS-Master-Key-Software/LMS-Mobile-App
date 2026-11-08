@@ -86,10 +86,7 @@ void main() {
     expect(candidate.state.readNotifications, contains('course_foundations'));
     appRouter.goNamed('notifications');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Approved').first);
-    await tester.pumpAndSettle();
-    expect(find.byType(NotificationDetailScreen), findsOneWidget);
-    expect(candidate.state.readNotifications, contains('verification'));
+    expect(find.text('Approved'), findsNothing);
     appRouter.goNamed('dentalQuiz',
         pathParameters: {'module': 'foundations', 'lecture': 'anatomy'});
     await tester.pumpAndSettle();

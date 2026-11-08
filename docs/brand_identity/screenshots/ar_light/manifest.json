@@ -1,0 +1,469 @@
+[
+  {
+    "id": 1,
+    "name": "document_verification",
+    "route": "/dental/document",
+    "file": "S001_document_verification_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 2,
+    "name": "candidate_profile",
+    "route": "/dental/profile",
+    "file": "S002_candidate_profile_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 3,
+    "name": "profile_review",
+    "route": "/dental/profile/review",
+    "file": "S003_profile_review_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 4,
+    "name": "verification_status",
+    "route": "/dental/verification",
+    "file": "S004_verification_status_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 5,
+    "name": "candidate_welcome",
+    "route": "/dental/welcome",
+    "file": "S005_candidate_welcome_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 6,
+    "name": "forgot_password",
+    "route": "/forgot-password",
+    "file": "S006_forgot_password_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 7,
+    "name": "login",
+    "route": "/login",
+    "file": "S007_login_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 8,
+    "name": "onboarding",
+    "route": "/onboarding?replay=1",
+    "file": "S008_onboarding_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 9,
+    "name": "change_password",
+    "route": "/profile/change-password",
+    "file": "S009_change_password_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 10,
+    "name": "reset_password",
+    "route": "/reset-password",
+    "file": "S010_reset_password_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 11,
+    "name": "signup",
+    "route": "/signup",
+    "file": "S011_signup_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 12,
+    "name": "splash",
+    "route": "/splash",
+    "fixture": true,
+    "status": "failed",
+    "reason": "Bad state: Splash redirected before the screenshot"
+  },
+  {
+    "id": 13,
+    "name": "verify_email",
+    "route": "/verify-email",
+    "file": "S013_verify_email_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 14,
+    "name": "dental_home_tab",
+    "route": "/",
+    "file": "S014_dental_home_tab_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 15,
+    "name": "dental_level_tab",
+    "route": "/",
+    "file": "S015_dental_level_tab_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 16,
+    "name": "dental_learning_tab",
+    "route": "/",
+    "file": "S016_dental_learning_tab_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 17,
+    "name": "dental_discussions_tab",
+    "route": "/",
+    "file": "S017_dental_discussions_tab_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 18,
+    "name": "dental_profile_tab",
+    "route": "/",
+    "file": "S018_dental_profile_tab_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 19,
+    "name": "dental_dashboard",
+    "route": "/dental/dashboard",
+    "file": "S019_dental_dashboard_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 20,
+    "name": "learning_history",
+    "route": "/dental/learning-history",
+    "file": "S020_learning_history_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 21,
+    "name": "level_library",
+    "route": "/dental/level/1",
+    "file": "S021_level_library_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 22,
+    "name": "course_details",
+    "route": "/dental/module/foundations",
+    "file": "S022_course_details_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 23,
+    "name": "my_level",
+    "route": "/dental/my-level",
+    "file": "S023_my_level_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 24,
+    "name": "content_protection",
+    "route": "/dental/content-protection",
+    "file": "S024_content_protection_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 25,
+    "name": "lecture_details",
+    "route": "/dental/module/foundations/lecture/anatomy",
+    "file": "S025_lecture_details_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 26,
+    "name": "player",
+    "route": "/dental/module/foundations/lecture/anatomy/player",
+    "file": "S026_player_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 27,
+    "name": "lecture_quiz",
+    "route": "/dental/module/foundations/lecture/anatomy/quiz",
+    "file": "S027_lecture_quiz_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 28,
+    "name": "quiz_result",
+    "route": "/dental/module/foundations/lecture/anatomy/quiz/result",
+    "file": "S028_quiz_result_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 29,
+    "name": "course_conversation",
+    "route": "/dental/module/foundations/conversation",
+    "file": "S029_course_conversation_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 30,
+    "name": "lecture_ask",
+    "route": "/dental/module/foundations/lecture/anatomy/ask",
+    "file": "S030_lecture_ask_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 31,
+    "name": "ask_detail",
+    "route": "/dental/module/foundations/lecture/anatomy/ask/sample_anatomy_1",
+    "file": "S031_ask_detail_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 32,
+    "name": "ask_compose",
+    "route": "/dental/module/foundations/lecture/anatomy/ask/compose",
+    "file": "S032_ask_compose_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 33,
+    "name": "announcements",
+    "route": "/dental/announcements",
+    "file": "S033_announcements_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 34,
+    "name": "announcement_detail",
+    "route": "/dental/announcements/welcome",
+    "file": "S034_announcement_detail_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 35,
+    "name": "notifications",
+    "route": "/notifications",
+    "file": "S035_notifications_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 36,
+    "name": "notification_detail",
+    "route": "/notifications/verification",
+    "file": "S036_notification_detail_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 37,
+    "name": "notification_settings",
+    "route": "/profile/notifications",
+    "file": "S037_notification_settings_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 38,
+    "name": "about_academy",
+    "route": "/about",
+    "file": "S038_about_academy_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 39,
+    "name": "auth_required",
+    "route": "/auth-required",
+    "file": "S039_auth_required_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 40,
+    "name": "device_info",
+    "route": "/dental/device",
+    "file": "S040_device_info_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 41,
+    "name": "legal_terms",
+    "route": "/legal/terms",
+    "file": "S041_legal_terms_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 42,
+    "name": "account_deletion",
+    "route": "/profile/delete-account",
+    "file": "S042_account_deletion_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 43,
+    "name": "edit_profile",
+    "route": "/profile/edit",
+    "file": "S043_edit_profile_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 44,
+    "name": "account_settings",
+    "route": "/profile/settings",
+    "file": "S044_account_settings_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 45,
+    "name": "help_support",
+    "route": "/support",
+    "file": "S045_help_support_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 46,
+    "name": "contact_support",
+    "route": "/support/contact",
+    "file": "S046_contact_support_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 47,
+    "name": "faq",
+    "route": "/support/faq",
+    "file": "S047_faq_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 48,
+    "name": "application_status",
+    "route": "/status/server",
+    "file": "S048_application_status_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 49,
+    "name": "update_required",
+    "route": "/update-required?mandatory=1",
+    "file": "S049_update_required_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 50,
+    "name": "unknown_route",
+    "route": "/unmatched-backend-handoff-route",
+    "file": "S050_unknown_route_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 26,
+    "name": "player_fullscreen",
+    "route": "/dental/module/foundations/lecture/anatomy/fullscreen",
+    "file": "S026_player_fullscreen_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  },
+  {
+    "id": 41,
+    "name": "legal_privacy",
+    "route": "/legal/privacy",
+    "file": "S041_legal_privacy_fixture_ar_light.png",
+    "fixture": true,
+    "state": "default",
+    "status": "captured"
+  }
+]

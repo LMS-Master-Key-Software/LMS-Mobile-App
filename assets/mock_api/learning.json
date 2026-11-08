@@ -1,0 +1,97 @@
+{
+  "data": [
+    {
+      "id": "lvl_1",
+      "number": 1,
+      "title": "Level 1 — Foundations",
+      "description": "Core concepts for fellowship preparation.",
+      "locked": false,
+      "lock_reason": "none",
+      "completed_modules": 1,
+      "total_modules": 2,
+      "has_final_exam": true,
+      "modules": [
+        {
+          "id": "mod_foundations",
+          "title": "Dental Foundations",
+          "description": "Oral anatomy and infection prevention.",
+          "locked": false,
+          "lock_reason": "none",
+          "completed_lectures": 2,
+          "total_lectures": 2,
+          "has_exam": true,
+          "lectures": [
+            {
+              "id": "lec_anatomy",
+              "title": "Oral anatomy and landmarks",
+              "locked": false,
+              "lock_reason": "none",
+              "completed": true,
+              "duration_seconds": 1320,
+              "has_video": true,
+              "has_quiz": true,
+              "attachments_count": 2
+            },
+            {
+              "id": "lec_infection",
+              "title": "Infection prevention in dental care",
+              "locked": false,
+              "lock_reason": "none",
+              "completed": true,
+              "duration_seconds": 1080,
+              "has_video": true,
+              "has_quiz": false,
+              "attachments_count": 1
+            }
+          ]
+        },
+        {
+          "id": "mod_assessment",
+          "title": "Patient Assessment",
+          "description": "Structured history and examination.",
+          "locked": false,
+          "lock_reason": "none",
+          "completed_lectures": 0,
+          "total_lectures": 2,
+          "has_exam": true,
+          "lectures": [
+            {
+              "id": "lec_history",
+              "title": "Taking a dental history",
+              "locked": false,
+              "lock_reason": "none",
+              "completed": false,
+              "duration_seconds": 1200,
+              "has_video": true,
+              "has_quiz": true,
+              "attachments_count": 1
+            },
+            {
+              "id": "lec_exam",
+              "title": "Extraoral and intraoral examination",
+              "locked": true,
+              "lock_reason": "previous_incomplete",
+              "completed": false,
+              "duration_seconds": 1440,
+              "has_video": true,
+              "has_quiz": true,
+              "attachments_count": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lvl_2",
+      "number": 2,
+      "title": "Level 2 — Clinical Practice",
+      "description": "Restorative decision making and oral surgery.",
+      "locked": true,
+      "lock_reason": "level_not_reached",
+      "completed_modules": 0,
+      "total_modules": 2,
+      "has_final_exam": true,
+      "modules": []
+    }
+  ]
+}

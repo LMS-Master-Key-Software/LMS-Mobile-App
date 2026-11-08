@@ -41,7 +41,27 @@ final class ServerFailure extends Failure {
 }
 
 final class ValidationFailure extends Failure {
-  const ValidationFailure(super.message, {super.error, super.requestId});
+  const ValidationFailure(
+    super.message, {
+    super.error,
+    super.requestId,
+    this.fieldErrors = const {},
+  });
+
+  /// Per-field messages from a 422 response, keyed by the request field name.
+  ///
+  /// The Laravel API returns the bag under `error` (not Laravel's default
+  /// `errors`), so both spellings are accepted.
+  final Map<String, List<String>> fieldErrors;
+
+  /// First message for [field], when the server rejected it.
+  String? errorFor(String field) {
+    final messages = fieldErrors[field];
+    return (messages == null || messages.isEmpty) ? null : messages.first;
+  }
+
+  @override
+  List<Object?> get props => [...super.props, fieldErrors];
 }
 
 final class UnauthorizedFailure extends Failure {
@@ -50,6 +70,12 @@ final class UnauthorizedFailure extends Failure {
 
 final class ForbiddenFailure extends Failure {
   const ForbiddenFailure(super.message, {super.error, super.requestId});
+}
+
+/// The account must replace its initial password before other endpoints work.
+final class PasswordChangeRequiredFailure extends Failure {
+  const PasswordChangeRequiredFailure(super.message,
+      {super.error, super.requestId});
 }
 
 final class BadRequestFailure extends Failure {
@@ -138,6 +164,13 @@ Failure _fromDio(DioException error) {
 
   final code = _responseCode(error);
   final requestId = _requestId(error);
+  if (code == 'PASSWORD_CHANGE_REQUIRED') {
+    return PasswordChangeRequiredFailure(
+      _responseMessage(error) ?? 'Change the initial password to continue.',
+      error: error,
+      requestId: requestId,
+    );
+  }
   if (status == 410 || code == 'PLAYBACK_AUTHORIZATION_EXPIRED') {
     return AccessExpiredFailure(
       _responseMessage(error) ?? 'Playback authorization expired.',
@@ -156,7 +189,8 @@ Failure _fromDio(DioException error) {
     413 => PayloadTooLargeFailure(message, error: error, requestId: requestId),
     415 =>
       UnsupportedMediaTypeFailure(message, error: error, requestId: requestId),
-    422 => ValidationFailure(message, error: error, requestId: requestId),
+    422 => ValidationFailure(message,
+        error: error, requestId: requestId, fieldErrors: _fieldErrors(error)),
     429 => RateLimitFailure(message, error: error, requestId: requestId),
     >= 500 => ServerFailure(message, error: error, requestId: requestId),
     _ => UnknownFailure(message, error: error, requestId: requestId),
@@ -178,9 +212,41 @@ String? _requestId(DioException error) {
   return value;
 }
 
+/// Reads a 422 field bag. Laravel's default key is `errors`; this API uses
+/// `error`. A map whose values are not message lists (for example
+/// `{"code": "..."}`) is not a field bag.
+Map<String, List<String>> _fieldErrors(DioException error) {
+  final data = error.response?.data;
+  if (data is! Map) return const {};
+  for (final key in const ['error', 'errors']) {
+    final bag = data[key];
+    if (bag is! Map) continue;
+    final parsed = <String, List<String>>{};
+    for (final entry in bag.entries) {
+      final value = entry.value;
+      if (value is String) {
+        parsed['${entry.key}'] = [value];
+      } else if (value is Iterable) {
+        final messages =
+            value.whereType<String>().map(_cleanMessage).nonNulls.toList();
+        if (messages.isNotEmpty) parsed['${entry.key}'] = messages;
+      }
+    }
+    // `{"code": "INVALID_CREDENTIALS"}` is a machine code, not a field bag.
+    if (parsed.length == 1 && parsed.containsKey('code')) continue;
+    if (parsed.isNotEmpty) return parsed;
+  }
+  return const {};
+}
+
 String? _responseCode(DioException error) {
   final data = error.response?.data;
-  if (data is Map && data['code'] is String) return data['code'] as String;
+  if (data is! Map) return null;
+  if (data['code'] is String) return data['code'] as String;
+  final errorBody = data['error'];
+  if (errorBody is Map && errorBody['code'] is String) {
+    return errorBody['code'] as String;
+  }
   return null;
 }
 

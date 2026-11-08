@@ -9,6 +9,8 @@ abstract final class AppRoutes {
   static const String home = '/';
   static const String onboarding = '/onboarding';
   static const String login = '/login';
+
+  /// Retained for migration tests and old deep links; no student route exists.
   static const String signup = '/signup';
   static const String forgotPassword = '/forgot-password';
   static const String verifyEmail = '/verify-email';
@@ -33,6 +35,7 @@ abstract final class AppRoutes {
   static const String editProfile = '/profile/edit';
   static const String accountSettings = '/profile/settings';
   static const String changePassword = '/profile/change-password';
+  static const String completeProfile = '/complete-profile';
   static const String terms = '/legal/terms';
   static const String privacy = '/legal/privacy';
   static const String applicationStatus = '/status/:issue';
@@ -86,6 +89,7 @@ abstract final class AppRoutes {
   static const String dentalDashboard = '/dental/dashboard';
   static const String dentalLearningHistory = '/dental/learning-history';
   static const String legacyCatalog = '/debug/legacy-catalog';
+  static const String youtubeDemo = '/debug/youtube-demo';
   static const String myLevel = '/dental/my-level';
   static const String levelLibrary = '/dental/level/:level';
   static const String dentalModule = '/dental/module/:id';
@@ -111,4 +115,24 @@ abstract final class AppRoutes {
 
   /// Debug-only component gallery.
   static const String uiShowcase = '/debug/ui-showcase';
+
+  // Features built against the proposed API contract.
+  static const String firstLoginPassword = '/account/first-password';
+  static const String academyProfileSetup = '/account/complete-profile';
+  static const String academyLearning = '/learning';
+  static const String lectureAttachments =
+      '/dental/module/:module/lecture/:lecture/attachments';
+  static const String lectureAttachmentViewer =
+      '/dental/module/:module/lecture/:lecture/attachments/:attachment';
+  static const String lectureComments =
+      '/dental/module/:module/lecture/:lecture/comments';
+  static const String moduleDiscussions = '/dental/module/:module/discussions';
+  static const String moduleDiscussionDetail =
+      '/dental/module/:module/discussions/:thread';
+  static const String moduleExam = '/dental/module/:module/exam';
+  static const String levelExam = '/dental/level-exam/:level';
+  static const String certificates = '/academy/certificates';
+  static const String certificateViewer = '/academy/certificates/:id';
+  static const String notificationsInbox = '/academy/notifications';
+  static const String deviceChange = '/academy/device-change';
 }

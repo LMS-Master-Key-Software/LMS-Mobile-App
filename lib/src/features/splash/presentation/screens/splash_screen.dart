@@ -3,11 +3,14 @@ import 'dart:math' as math;
 
 import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/dental/presentation/bloc/candidate_cubit.dart';
+import 'package:cources/src/features/dental/domain/video_provider_config.dart';
 import 'package:cources/src/features/onboarding/data/onboarding_preferences.dart';
 import 'package:cources/src/features/splash/domain/startup_destination.dart';
+import 'package:cources/src/routing/app_routes.dart';
 import 'package:cources/src/shared/widgets/brand/brand_mark.dart';
 import 'package:cources/src/theme/app_curves.dart';
 import 'package:cources/src/theme/app_spacing.dart';
+import 'package:cources/src/theme/brand_colors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -116,8 +119,8 @@ class _SplashScreenState extends State<SplashScreen>
 
     final minimum = widget.minimumDuration ??
         (_reduceMotion
-            ? const Duration(milliseconds: 650)
-            : const Duration(milliseconds: 1750));
+            ? const Duration(milliseconds: 300)
+            : const Duration(milliseconds: 900));
 
     if (_reduceMotion) {
       _intro.value = 1;
@@ -130,6 +133,13 @@ class _SplashScreenState extends State<SplashScreen>
     _removeNativeSplash();
 
     final startedAt = DateTime.now();
+    if (VideoProviderConfig.youtubeDemoEnabled) {
+      final remaining = minimum - DateTime.now().difference(startedAt);
+      if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+      if (mounted) context.go(AppRoutes.youtubeDemo);
+      return;
+    }
+
     final sessionBloc = context.read<SessionBloc>();
     final candidateBloc = context.read<CandidateCubit>();
     final onboardingComplete = await _preferences.isComplete();
@@ -189,7 +199,7 @@ class _SplashScreenState extends State<SplashScreen>
         math.min(size.width * 0.245, 112).clamp(84, 112).toDouble();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: _SplashBackdrop(
         ambient: _ambient,
         reduceMotion: _reduceMotion,
@@ -229,7 +239,8 @@ class _SplashScreenState extends State<SplashScreen>
                       'splash.tagline'.tr(),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: const Color(0xFF536A87),
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                             letterSpacing: 0.2,
                           ),
                     ),
@@ -295,9 +306,9 @@ class _LogoStage extends StatelessWidget {
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
                           colors: [
-                            const Color(0xFF3787FF)
+                            AppBrandColors.burgundy
                                 .withValues(alpha: 0.17 + pulse * 0.04),
-                            const Color(0xFFE4F1F8).withValues(alpha: 0.06),
+                            AppBrandColors.creamDeep.withValues(alpha: 0.06),
                             Colors.transparent,
                           ],
                           stops: const [0, 0.62, 1],
@@ -313,7 +324,10 @@ class _LogoStage extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: const Color(0xFF3787FF).withValues(alpha: 0.08),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.08),
                   ),
                 ),
               ),
@@ -323,7 +337,7 @@ class _LogoStage extends StatelessWidget {
                 top: size * 0.18,
                 child: _Sparkle(
                   size: size * 0.18,
-                  color: const Color(0xFFFF9D42),
+                  color: AppBrandColors.gold,
                 ),
               ),
             ],
@@ -369,7 +383,7 @@ class _SplashLoader extends StatelessWidget {
         Text(
           'splash.preparing'.tr(),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: const Color(0xFF7C91AA),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 letterSpacing: 0.3,
               ),
         ),
@@ -391,8 +405,8 @@ class _LoadingDot extends StatelessWidget {
       height: 6,
       decoration: BoxDecoration(
         color: active
-            ? const Color(0xFF3787FF)
-            : const Color(0xFF3787FF).withValues(alpha: 0.22),
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.primary.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(99),
       ),
     );
@@ -413,12 +427,22 @@ class _SplashBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, Color(0xFFF7FBFE), Color(0xFFE4F1F8)],
-          stops: [0, 0.55, 1],
+          colors: Theme.of(context).brightness == Brightness.dark
+              ? const [
+                  AppBrandColors.darkSurfaceLowest,
+                  AppBrandColors.darkSurface,
+                  AppBrandColors.darkSurfaceHigh,
+                ]
+              : const [
+                  AppBrandColors.white,
+                  AppBrandColors.cream,
+                  AppBrandColors.creamDeep,
+                ],
+          stops: const [0, 0.55, 1],
         ),
       ),
       child: Stack(
@@ -429,7 +453,8 @@ class _SplashBackdrop extends StatelessWidget {
             right: -80,
             child: _GlowBlob(
               size: 280,
-              color: const Color(0xFF3787FF).withValues(alpha: 0.08),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
             ),
           ),
           Positioned(
@@ -437,7 +462,7 @@ class _SplashBackdrop extends StatelessWidget {
             left: -70,
             child: _GlowBlob(
               size: 250,
-              color: const Color(0xFF9BD3EA).withValues(alpha: 0.16),
+              color: AppBrandColors.burgundyRose.withValues(alpha: 0.16),
             ),
           ),
           AnimatedBuilder(
@@ -461,7 +486,7 @@ class _SplashBackdrop extends StatelessWidget {
                     right: 54,
                     child: _Sparkle(
                       size: 17,
-                      color: const Color(0xFFFF9D42).withValues(alpha: 0.45),
+                      color: AppBrandColors.gold.withValues(alpha: 0.55),
                     ),
                   ),
                   Positioned(
@@ -469,7 +494,10 @@ class _SplashBackdrop extends StatelessWidget {
                     left: 44,
                     child: ToothGlyph(
                       size: 25,
-                      color: const Color(0xFF3787FF).withValues(alpha: 0.16),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.22),
                       strokeWidth: 1.3,
                     ),
                   ),
@@ -517,7 +545,7 @@ class _SoftOrb extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF3787FF).withValues(alpha: opacity),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: opacity),
         shape: BoxShape.circle,
       ),
     );

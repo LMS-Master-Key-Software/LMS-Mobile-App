@@ -1,10 +1,15 @@
 import 'package:cources/src/app.dart';
+import 'package:cources/src/features/courses/presentation/screens/course_detail_screen.dart';
+import 'package:cources/src/features/learning/presentation/screens/checkout_screens.dart';
+import 'package:cources/src/features/learning/presentation/screens/learning_screens.dart';
 import 'package:cources/src/features/learning/presentation/screens/quiz_screens.dart';
+import 'package:cources/src/features/learning/presentation/bloc/learning_bloc.dart';
 import 'package:cources/src/shared/wrappers/state_wrapper.dart';
 import 'package:cources/src/routing/app_router.dart';
 import 'package:cources/src/routing/app_routes.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,22 +30,46 @@ void main() {
       child: const StateWrapper(child: App()),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
     appRouter.go(AppRoutes.legacyCatalog);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Courses').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Human Anatomy Essentials').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Enroll for free'));
+    await tester.tap(find.descendant(
+      of: find.byType(CourseDetailScreen),
+      matching: find.text('Enroll for free'),
+    ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Enroll for free').last);
+    expect(find.byType(CheckoutScreen), findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byType(CheckoutScreen),
+      matching: find.text('Enroll for free'),
+    ));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Take mock quiz'));
-    await tester.drag(find.byType(ListView).last, const Offset(0, -250));
+    expect(find.byType(CurriculumScreen), findsOneWidget);
+    final curriculum = find.byType(CurriculumScreen);
+    expect(
+      tester
+          .element(curriculum)
+          .read<LearningBloc>()
+          .state
+          .hasAccess('anatomy'),
+      isTrue,
+    );
+    final takeQuiz = find.descendant(
+      of: curriculum,
+      matching: find.text('Take mock quiz'),
+    );
+    await tester.scrollUntilVisible(
+      takeQuiz,
+      250,
+      scrollable: find
+          .descendant(of: curriculum, matching: find.byType(Scrollable))
+          .first,
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Take mock quiz'));
+    await tester.tap(takeQuiz);
     await tester.pumpAndSettle();
     expect(find.byType(QuizInstructionsScreen), findsOneWidget);
     await tester.tap(find.text('Start quiz'));

@@ -65,20 +65,24 @@ class DentalAskScreen extends StatelessWidget {
                 icon: Icons.question_answer_outlined,
                 title: 'dental.noQuestions'.tr(),
                 message: 'dental.askEmptyHint'.tr()),
-          for (final post in posts.where((item) => item.parentId == null))
-            MedicalPanel(
-                child: AppListTile(
-                    title: post.text,
-                    subtitle: post.pending
-                        ? 'dental.moderationPending'.tr()
-                        : 'dental.sampleDiscussion'.tr(),
-                    leading: const Icon(Icons.forum_outlined),
-                    onTap: () => context.pushNamed('dentalAskDetail',
-                            pathParameters: {
-                              'module': moduleId,
-                              'lecture': lectureId,
-                              'post': post.id
-                            }))),
+          for (final (index, post)
+              in posts.where((item) => item.parentId == null).indexed)
+            StaggeredEntrance(
+                index: index,
+                child: PressableScale(
+                    child: MedicalPanel(
+                        child: AppListTile(
+                            title: post.text,
+                            subtitle: post.pending
+                                ? 'dental.moderationPending'.tr()
+                                : 'dental.sampleDiscussion'.tr(),
+                            leading: const Icon(Icons.forum_outlined),
+                            onTap: () => context.pushNamed('dentalAskDetail',
+                                    pathParameters: {
+                                      'module': moduleId,
+                                      'lecture': lectureId,
+                                      'post': post.id
+                                    }))))),
         ]));
   }
 }
@@ -129,13 +133,16 @@ class DentalAskDetailScreen extends StatelessWidget {
                       : 'dental.sampleDiscussion'.tr()),
                 ])),
             MedicalHeading('dental.replies'.tr()),
-            for (final reply in posts.where((item) => item.parentId == postId))
-              MedicalPanel(
-                  child: AppListTile(
-                      title: reply.text,
-                      subtitle: reply.pending
-                          ? 'dental.moderationPending'.tr()
-                          : 'dental.sampleDiscussion'.tr())),
+            for (final (index, reply)
+                in posts.where((item) => item.parentId == postId).indexed)
+              StaggeredEntrance(
+                  index: index,
+                  child: MedicalPanel(
+                      child: AppListTile(
+                          title: reply.text,
+                          subtitle: reply.pending
+                              ? 'dental.moderationPending'.tr()
+                              : 'dental.sampleDiscussion'.tr()))),
             if (posts.where((item) => item.parentId == postId).isEmpty)
               Text('dental.noReplies'.tr()),
             AppButton(
@@ -360,6 +367,7 @@ class _RemoteDiscussionScreen extends StatefulWidget {
 class _RemoteDiscussionScreenState extends State<_RemoteDiscussionScreen> {
   final controller = TextEditingController();
   bool sending = false;
+  bool sent = false;
 
   String get key =>
       CandidateApiCubit.discussionKey(widget.courseId, widget.lectureId);
@@ -405,7 +413,7 @@ class _RemoteDiscussionScreenState extends State<_RemoteDiscussionScreen> {
             null ||
             RequestInitial() ||
             RequestLoading() =>
-              const Center(child: CircularProgressIndicator()),
+              const _DiscussionSkeleton(),
             RequestFailure(:final failure) =>
               _RemoteDiscussionError(failure: failure, retry: _load),
             RequestSuccess(:final data) => data.items.isEmpty
@@ -417,22 +425,29 @@ class _RemoteDiscussionScreenState extends State<_RemoteDiscussionScreen> {
                     message: 'dental.conversationEmptyHint'.tr())
                 : Column(
                     children: [
-                      for (final post
-                          in data.items.where((item) => item.parentId == null))
-                        MedicalPanel(
-                          child: AppListTile(
-                            title: post.body,
-                            subtitle:
-                                _moderationLabel(post.moderationStatus).tr(),
-                            leading: const Icon(Icons.forum_outlined),
-                            onTap: widget.lectureId == null
-                                ? null
-                                : () => context.pushNamed('dentalAskDetail',
-                                        pathParameters: {
-                                          'module': widget.courseId,
-                                          'lecture': widget.lectureId!,
-                                          'post': post.id,
-                                        }),
+                      for (final (index, post) in data.items
+                          .where((item) => item.parentId == null)
+                          .indexed)
+                        StaggeredEntrance(
+                          index: index,
+                          child: PressableScale(
+                            child: MedicalPanel(
+                              child: AppListTile(
+                                title: post.body,
+                                subtitle:
+                                    _moderationLabel(post.moderationStatus)
+                                        .tr(),
+                                leading: const Icon(Icons.forum_outlined),
+                                onTap: widget.lectureId == null
+                                    ? null
+                                    : () => context.pushNamed('dentalAskDetail',
+                                            pathParameters: {
+                                              'module': widget.courseId,
+                                              'lecture': widget.lectureId!,
+                                              'post': post.id,
+                                            }),
+                              ),
+                            ),
                           ),
                         ),
                     ],
@@ -449,7 +464,8 @@ class _RemoteDiscussionScreenState extends State<_RemoteDiscussionScreen> {
             AppButton(
                 label: 'dental.submit'.tr(),
                 isLoading: sending,
-                onPressed: sending ? null : _sendConversation),
+                isSuccess: sent,
+                onPressed: sending || sent ? null : _sendConversation),
           ],
         ]);
   }
@@ -468,10 +484,48 @@ class _RemoteDiscussionScreenState extends State<_RemoteDiscussionScreen> {
     final request = context.read<CandidateApiCubit>().state.discussions[key];
     if (request is RequestSuccess) {
       controller.clear();
+      setState(() => sent = true);
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted) setState(() => sent = false);
+      });
     } else if (request case RequestFailure(:final failure)) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(failure.message)));
     }
+  }
+}
+
+class _DiscussionSkeleton extends StatelessWidget {
+  const _DiscussionSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.colors.surfaceContainerHighest;
+    Widget bar(double width) => Container(
+          width: width,
+          height: 11,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(8),
+          ),
+        );
+    return AppSkeleton(
+      child: Column(
+        children: [
+          for (var index = 0; index < 2; index++)
+            MedicalPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  bar(double.infinity),
+                  SizedBox(height: AppSpacing.sm),
+                  bar(150),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -498,7 +552,7 @@ class _RemoteDiscussionDetail extends StatelessWidget {
         null ||
         RequestInitial() ||
         RequestLoading() =>
-          const Center(child: CircularProgressIndicator()),
+          const _DiscussionSkeleton(),
         RequestFailure(:final failure) => _RemoteDiscussionError(
             failure: failure,
             retry: () {
@@ -546,6 +600,7 @@ class _RemoteDiscussionCompose extends StatefulWidget {
 class _RemoteDiscussionComposeState extends State<_RemoteDiscussionCompose> {
   final controller = TextEditingController();
   bool sending = false;
+  bool sent = false;
 
   @override
   void dispose() {

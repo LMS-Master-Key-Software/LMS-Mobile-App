@@ -19,7 +19,9 @@ class App extends StatelessWidget {
     return MaterialApp.router(
       title: AppBrand.displayName,
       debugShowCheckedModeBanner: false,
-      theme: buildLightTheme(primaryColorHex: '#12304A'),
+      theme: buildLightTheme(primaryColorHex: '#450E20'),
+      darkTheme: buildDarkTheme(primaryColorHex: '#F0CA68'),
+      themeMode: ThemeMode.system,
       routerConfig: appRouter,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,

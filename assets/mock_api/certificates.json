@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "id": "cert_mod_foundations",
+      "title": "Dental Foundations",
+      "scope_label": "Module certificate",
+      "status": "issued",
+      "serial": "MKA-2026-000481",
+      "issued_at": "2026-11-04T12:00:00Z",
+      "downloadable": true
+    },
+    {
+      "id": "cert_lvl_1",
+      "title": "Level 1 — Foundations",
+      "scope_label": "Level certificate",
+      "status": "pending",
+      "serial": null,
+      "issued_at": null,
+      "downloadable": false
+    },
+    {
+      "id": "cert_lvl_2",
+      "title": "Level 2 — Clinical Practice",
+      "scope_label": "Level certificate",
+      "status": "not_earned",
+      "serial": null,
+      "issued_at": null,
+      "downloadable": false
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 3 }
+}

@@ -14,7 +14,7 @@ import 'auth_test_helpers.dart';
 void main() {
   initializeMockApiRuntime();
 
-  testWidgets('five Dental tabs follow assigned level and local progress',
+  testWidgets('four Dental tabs keep assigned modules in My Learning',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -43,12 +43,10 @@ void main() {
     candidate.completeLecture('anatomy');
     await tester.pumpAndSettle();
     expect(find.text('Oral anatomy and landmarks'), findsWidgets);
-    await tester.tap(find.text('My Level').last);
+    await tester.tap(find.text('My Learning').last);
     await tester.pumpAndSettle();
     expect(find.text('Dental Foundations'), findsOneWidget);
     expect(find.text('Restorative Decision Making'), findsNothing);
-    await tester.tap(find.text('My Learning').last);
-    await tester.pumpAndSettle();
     expect(find.text('Oral anatomy and landmarks'), findsOneWidget);
     await tester.tap(find.text('Discussions').last);
     await tester.pumpAndSettle();

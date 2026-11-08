@@ -7,8 +7,6 @@ import 'package:cources/src/features/auth/presentation/helpers/auth_validators.d
 import 'package:cources/src/features/auth/domain/entities/user.dart';
 import 'package:cources/src/features/auth/presentation/providers/auth_bloc.dart';
 import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
-import 'package:cources/src/features/dental/presentation/bloc/candidate_cubit.dart';
-import 'package:cources/src/features/splash/domain/startup_destination.dart';
 import 'package:cources/src/features/auth/presentation/widgets/auth_error_banner.dart';
 import 'package:cources/src/features/auth/presentation/widgets/auth_page_shell.dart';
 import 'package:cources/src/routing/route_access.dart';
@@ -126,19 +124,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
   }
 
   void _continueAfterVerification(AppUser user) {
-    final candidate = context.read<CandidateCubit>().state;
-    final destination = resolveStartupDestination(
-      session: SessionAuthenticated(user),
-      onboardingComplete: true,
-      candidate: candidate,
-    );
-    final next =
-        destination is StartupRoute ? destination.location : AppRoutes.home;
-    final location = candidate.status == VerificationStatus.approved &&
-            RouteAccess.isSafeReturnLocation(widget.returnTo)
-        ? widget.returnTo!
-        : next;
-    context.go(location);
+    context.go(AppRoutes.home);
   }
 
   @override

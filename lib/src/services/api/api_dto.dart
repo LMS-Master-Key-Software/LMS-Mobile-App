@@ -1,4 +1,5 @@
 import '../../utils/failure.dart';
+import '../../features/dental/domain/lecture_video.dart';
 
 Map<String, Object?> apiObject(Object? value) {
   if (value is! Map) {
@@ -172,6 +173,7 @@ class ApiLectureDto {
       this.chapterId,
       this.chapterTitle,
       this.hasVideo,
+      this.hasQuiz,
       this.accessStatus});
   final String id;
   final String title;
@@ -180,6 +182,7 @@ class ApiLectureDto {
   final String? chapterId;
   final String? chapterTitle;
   final bool? hasVideo;
+  final bool? hasQuiz;
   final String? accessStatus;
 
   factory ApiLectureDto.fromJson(Object? body) {
@@ -190,6 +193,7 @@ class ApiLectureDto {
     final chapterId = json['chapter_id'];
     final chapterTitle = json['chapter_title'];
     final hasVideo = json['has_video'];
+    final hasQuiz = json['has_quiz'];
     final accessStatus = json['access_status'];
     final completed = json['completed'];
     if (id is! String ||
@@ -202,6 +206,7 @@ class ApiLectureDto {
         (chapterId != null && chapterId is! String) ||
         (chapterTitle != null && chapterTitle is! String) ||
         (hasVideo != null && hasVideo is! bool) ||
+        (hasQuiz != null && hasQuiz is! bool) ||
         (accessStatus != null && accessStatus is! String)) {
       throw const ServerFailure('Invalid lecture response.');
     }
@@ -213,6 +218,7 @@ class ApiLectureDto {
         chapterId: chapterId as String?,
         chapterTitle: chapterTitle as String?,
         hasVideo: hasVideo as bool?,
+        hasQuiz: hasQuiz as bool?,
         accessStatus: accessStatus as String?);
   }
 }
@@ -339,55 +345,83 @@ class ApiCompletionPolicyDto {
     return ApiCompletionPolicyDto(
         minimumWatchedRatio: ratio, allowSeeking: allowSeeking);
   }
+
+  LectureCompletionPolicy toDomain() => LectureCompletionPolicy(
+        minimumWatchedRatio: minimumWatchedRatio,
+        allowSeeking: allowSeeking,
+      );
 }
 
 class ApiPlaybackDto {
-  const ApiPlaybackDto(
-      {required this.url,
-      required this.expiresAt,
-      required this.resumeSeconds,
-      this.sessionId,
-      this.capabilities = const ApiPlaybackCapabilitiesDto(),
-      this.qualityOptions = const [],
-      this.subtitleTracks = const [],
-      this.completionPolicy});
-  final Uri url;
-  final DateTime expiresAt;
-  final int resumeSeconds;
-  final String? sessionId;
+  const ApiPlaybackDto({
+    required this.authorization,
+    this.capabilities = const ApiPlaybackCapabilitiesDto(),
+    this.qualityOptions = const [],
+    this.subtitleTracks = const [],
+    this.completionPolicy,
+  });
+
+  final LecturePlaybackAuthorization authorization;
   final ApiPlaybackCapabilitiesDto capabilities;
   final List<ApiPlaybackQualityDto> qualityOptions;
   final List<ApiSubtitleTrackDto> subtitleTracks;
   final ApiCompletionPolicyDto? completionPolicy;
 
+  DateTime get expiresAt => authorization.expiresAt;
+  int get resumeSeconds => authorization.resumeSeconds;
+  String? get sessionId => authorization.sessionId;
+
+  @Deprecated('Use authorization.source instead.')
+  Uri get url => switch (authorization.source) {
+        ProtectedHlsVideoSource(:final manifestUri) => manifestUri,
+        _ => throw StateError('This provider does not expose an HLS URL.'),
+      };
+
   factory ApiPlaybackDto.fromJson(Object? body) {
     final json = apiObject(body);
-    final url = Uri.tryParse('${json['url'] ?? ''}');
     final expiry = DateTime.tryParse('${json['expires_at'] ?? ''}');
-    final resume = json['resume_seconds'];
+    final resume = json['resume_seconds'] ?? json['resume_position_seconds'];
     final sessionId = json['session_id'];
+    final provider = json['provider'];
     final rawCapabilities = json['capabilities'];
     final rawQualityOptions = json['quality_options'];
     final rawSubtitleTracks = json['subtitle_tracks'];
     final rawCompletionPolicy = json['completion_policy'];
-    if (url == null ||
-        url.scheme != 'https' ||
-        url.host.isEmpty ||
-        expiry == null ||
+    if (expiry == null ||
         resume is! int ||
         resume < 0 ||
         (sessionId != null && sessionId is! String) ||
+        (provider != null && provider is! Map && provider is! String) ||
         (rawCapabilities != null && rawCapabilities is! Map) ||
         (rawQualityOptions != null && rawQualityOptions is! List) ||
         (rawSubtitleTracks != null && rawSubtitleTracks is! List) ||
         (rawCompletionPolicy != null && rawCompletionPolicy is! Map)) {
       throw const ServerFailure('Invalid playback authorization response.');
     }
-    return ApiPlaybackDto(
-      url: url,
+    final source = switch (provider) {
+      null => _legacyHlsSource(json['url']),
+      final String type => _playbackSource({
+          'type': type,
+          if (type == 'youtube') 'video_id': json['video_id'],
+          if (type == 'protected_hls')
+            'manifest_url': json['playback_url'] ?? json['manifest_url'],
+        }),
+      final Map<Object?, Object?> descriptor =>
+        _playbackSource(apiObject(descriptor)),
+      _ => throw const ServerFailure('Invalid playback provider.'),
+    };
+    final domainPolicy = rawCompletionPolicy == null
+        ? null
+        : ApiCompletionPolicyDto.fromJson(rawCompletionPolicy).toDomain();
+    final authorization = LecturePlaybackAuthorization(
+      source: source,
       expiresAt: expiry,
       resumeSeconds: resume,
       sessionId: sessionId as String?,
+      completionPolicy: domainPolicy,
+    );
+    return ApiPlaybackDto(
+      authorization: authorization,
       capabilities: rawCapabilities == null
           ? const ApiPlaybackCapabilitiesDto()
           : ApiPlaybackCapabilitiesDto.fromJson(rawCapabilities),
@@ -405,6 +439,40 @@ class ApiPlaybackDto {
           ? null
           : ApiCompletionPolicyDto.fromJson(rawCompletionPolicy),
     );
+  }
+
+  static VideoPlaybackSource _legacyHlsSource(Object? rawUrl) {
+    final uri = Uri.tryParse(rawUrl is String ? rawUrl : '');
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw const ServerFailure('Invalid legacy playback authorization.');
+    }
+    return ProtectedHlsVideoSource(uri);
+  }
+
+  static VideoPlaybackSource _playbackSource(Map<String, Object?> provider) {
+    final type = provider['type'];
+    switch (type) {
+      case 'youtube':
+        final videoId = provider['video_id'];
+        if (videoId is! String ||
+            !RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(videoId)) {
+          throw const ServerFailure('Invalid YouTube playback descriptor.');
+        }
+        return YouTubeVideoSource(videoId);
+      case 'protected_hls':
+        final uri = Uri.tryParse(provider['manifest_url'] is String
+            ? provider['manifest_url'] as String
+            : '');
+        if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+          throw const ServerFailure('Invalid protected HLS descriptor.');
+        }
+        return ProtectedHlsVideoSource(uri);
+      case 'mock':
+        throw const ServerFailure(
+            'Mock playback descriptors are not accepted from the API.');
+      default:
+        throw const ServerFailure('Unknown video playback provider.');
+    }
   }
 }
 
@@ -580,11 +648,15 @@ class ApiNotificationDto {
       {required this.id,
       required this.title,
       required this.body,
-      required this.read});
+      required this.read,
+      this.category,
+      this.createdAt});
   final String id;
   final String title;
   final String body;
   final bool read;
+  final String? category;
+  final DateTime? createdAt;
 
   factory ApiNotificationDto.fromJson(Object? body) {
     final json = apiObject(body);
@@ -593,11 +665,19 @@ class ApiNotificationDto {
         json['body'] is! String) {
       throw const ServerFailure('Invalid notification response.');
     }
+    final timestamp = json['created_at'];
+    final createdAt = timestamp is String ? DateTime.tryParse(timestamp) : null;
+    if (timestamp != null && createdAt == null) {
+      throw const ServerFailure('Invalid notification timestamp.');
+    }
     return ApiNotificationDto(
         id: json['id'] as String,
         title: json['title'] as String,
         body: json['body'] as String,
-        read: json['read_at'] != null);
+        read: json['read_at'] != null,
+        category:
+            json['category'] is String ? json['category'] as String : null,
+        createdAt: createdAt);
   }
 }
 

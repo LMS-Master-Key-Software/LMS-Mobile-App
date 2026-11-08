@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'package:cources/src/imports/imports.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase;
+import '../../../auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/learning/presentation/widgets/medical_ui.dart';
+import '../../../../config/delivered_features.dart';
 import '../../../../services/api/api_dto.dart';
 import '../../domain/dental_catalog.dart';
 import '../bloc/candidate_cubit.dart';
@@ -13,6 +14,13 @@ import '../../../../services/protected_content_service.dart';
 import '../../../../services/fullscreen_presentation_service.dart';
 import '../../domain/lecture_progress_coordinator.dart';
 import '../../data/datasources/secure_lecture_progress_store.dart';
+import '../../domain/lecture_video.dart';
+import '../widgets/lecture_youtube_player.dart';
+import '../youtube_iframe_controller.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+
+/// Product decision: lecture watch progress is postponed for this release.
+const bool lectureProgressTrackingEnabled = false;
 
 class DentalLectureScreen extends StatelessWidget {
   const DentalLectureScreen(
@@ -401,7 +409,7 @@ class _RemoteDentalLectureState extends State<_RemoteDentalLecture> {
         null ||
         RequestInitial() ||
         RequestLoading() =>
-          const Center(child: CircularProgressIndicator()),
+          const MedicalListSkeleton(items: 3),
         RequestFailure(:final failure) => _RemoteLectureError(
             failure: failure,
             retry: () => context
@@ -416,9 +424,6 @@ class _RemoteDentalLectureState extends State<_RemoteDentalLecture> {
                   MedicalHeading(data.title),
                   Text(
                       '${(data.durationSeconds / 60).ceil()} ${'mvp.minutes'.tr()}'),
-                  Text(data.completed
-                      ? 'dental.completed'.tr()
-                      : 'dental.notWatched'.tr()),
                 ])),
             AppButton(
                 label: 'dental.openPlayer'.tr(),
@@ -433,14 +438,15 @@ class _RemoteDentalLectureState extends State<_RemoteDentalLecture> {
                   icon: Icons.videocam_off_outlined,
                   title: 'dental.videoUnavailable'.tr(),
                   message: 'dental.noVideoAttached'.tr()),
-            AppButton(
-                label: 'dental.lectureQuiz'.tr(),
-                variant: ButtonVariant.outline,
-                onPressed: () =>
-                    context.pushNamed('dentalQuiz', pathParameters: {
-                      'module': widget.moduleId,
-                      'lecture': data.id,
-                    })),
+            if (data.hasQuiz ?? false)
+              AppButton(
+                  label: 'dental.lectureQuiz'.tr(),
+                  variant: ButtonVariant.outline,
+                  onPressed: () =>
+                      context.pushNamed('dentalQuiz', pathParameters: {
+                        'module': widget.moduleId,
+                        'lecture': data.id,
+                      })),
             AppButton(
                 label: 'dental.lectureAsk'.tr(),
                 variant: ButtonVariant.outline,
@@ -449,6 +455,25 @@ class _RemoteDentalLectureState extends State<_RemoteDentalLecture> {
                       'module': widget.moduleId,
                       'lecture': data.id,
                     })),
+            AppButton(
+                label: 'dental.attachments'.tr(),
+                variant: ButtonVariant.outline,
+                onPressed: () =>
+                    context.pushNamed('lectureAttachments', pathParameters: {
+                      'module': widget.moduleId,
+                      'lecture': data.id,
+                    })),
+            // Comments are not delivered by the API yet; the mock-backed
+            // screen stays reachable in debug only.
+            if (DeliveredFeatures.undeliveredVisible)
+              AppButton(
+                  label: 'dental.comments'.tr(),
+                  variant: ButtonVariant.outline,
+                  onPressed: () =>
+                      context.pushNamed('lectureComments', pathParameters: {
+                        'module': widget.moduleId,
+                        'lecture': data.id,
+                      })),
           ]),
       },
     ]);
@@ -468,7 +493,14 @@ class _RemoteLectureError extends StatelessWidget {
         title: failure is ForbiddenFailure
             ? 'status.forbidden'.tr()
             : 'status.server'.tr(),
-        message: failure.message,
+        message: switch (failure) {
+          UnauthorizedFailure() => 'dental.sessionExpired'.tr(),
+          ForbiddenFailure() => 'dental.courseAccessInactive'.tr(),
+          NotFoundFailure() => 'dental.lectureUnavailable'.tr(),
+          AccessExpiredFailure() => 'dental.accessExpired'.tr(),
+          NetworkFailure() || TimeoutFailure() => 'dental.connectionError'.tr(),
+          _ => 'dental.playbackError'.tr(),
+        },
         action: AppButton(label: 'status.retry'.tr(), onPressed: retry),
       );
 }
@@ -491,6 +523,9 @@ class _RemoteDentalPlayer extends StatefulWidget {
 class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     with WidgetsBindingObserver {
   VideoPlayerController? _controller;
+  YoutubePlayerController? _youtubeController;
+  StreamSubscription<YoutubeVideoState>? _youtubePositionSubscription;
+  StreamSubscription<YoutubePlayerValue>? _youtubeValueSubscription;
   Timer? _expiryTimer;
   bool _initializing = true;
   bool _expired = false;
@@ -504,6 +539,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
   bool _disposed = false;
   bool _fullscreenLeaseAcquired = false;
   bool _missingVideo = false;
+  int _youtubeResumeSeconds = 0;
   VoidCallback? _controllerListener;
   double? _doubleTapX;
   int _lastPositionSeconds = 0;
@@ -526,11 +562,17 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
   String get _key =>
       CandidateApiCubit.lectureKey(widget.courseId, widget.lectureId);
 
+  /// Signed-in account id, from the Laravel session.
+  String? _currentAccountId() {
+    if (!mounted) return _accountId;
+    return context.read<SessionBloc>().state.userOrNull?.id;
+  }
+
   @override
   void initState() {
     super.initState();
     _api = context.read<CandidateApiCubit>();
-    _accountId = firebase.FirebaseAuth.instance.currentUser?.uid;
+    _accountId = context.read<SessionBloc>().state.userOrNull?.id;
     _progressCoordinator = LectureProgressCoordinator(
       persist: _persistProgressToServer,
       onError: (error, stackTrace) {
@@ -553,6 +595,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       lectureId: widget.lectureId,
     );
     _protectionSetup = ProtectedContentService.acquire();
+    unawaited(_api.loadCourse(widget.courseId));
     _networkSubscription = _connection.onStatusChange.listen(
       _onNetworkStatusChanged,
       onError: (Object error, StackTrace stackTrace) {
@@ -567,7 +610,8 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     unawaited(_checkNetwork());
     _lecturesCancel = CancelToken();
     unawaited(_api.loadLectures(widget.courseId, cancelToken: _lecturesCancel));
-    if (widget.fullscreen) _screenConfiguration = _configureFullscreen();
+    // Fullscreen system presentation is applied per source: the HLS route uses
+    // FullscreenPresentationService, YouTube uses its own overlay fullscreen.
     if (ProtectedContentService.supportsCaptureMonitoring) {
       _captureSubscription = ProtectedContentService.captureState.listen(
           _onCaptureChanged, onError: (Object error, StackTrace stackTrace) {
@@ -590,7 +634,10 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
   @override
   void didUpdateWidget(covariant _RemoteDentalPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.fullscreen != widget.fullscreen) {
+    // A YouTube lecture owns its own fullscreen presentation, so the HLS
+    // route service must not also drive SystemChrome for it.
+    if (oldWidget.fullscreen != widget.fullscreen &&
+        _youtubeController == null) {
       _screenConfiguration = widget.fullscreen
           ? _configureFullscreen()
           : _restoreFullscreenConfiguration();
@@ -621,11 +668,17 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       final controller = _controller;
       if (controller != null && controller.value.isPlaying) {
         unawaited(controller.pause());
-        unawaited(_saveProgress(flush: true));
       }
+      final youtube = _youtubeController;
+      if (youtube != null && youtube.value.playerState == PlayerState.playing) {
+        unawaited(youtube.pauseVideo());
+      }
+      unawaited(_saveProgress(flush: true));
     } else if (_controller != null) {
       unawaited(_saveProgress(flush: true));
       unawaited(_progressCoordinator.flushPending());
+    } else if (_youtubeController != null && _playerFailure != null) {
+      unawaited(_authorize());
     } else {
       unawaited(_progressCoordinator.flushPending());
     }
@@ -639,7 +692,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     }
     if (!blocked) {
       if (_accountId != null &&
-          firebase.FirebaseAuth.instance.currentUser?.uid == _accountId &&
+          _currentAccountId() == _accountId &&
           _networkAvailable) {
         unawaited(_progressCoordinator.flushPending());
       }
@@ -650,6 +703,11 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       controller.pause();
       _saveProgress();
     }
+    final youtube = _youtubeController;
+    if (youtube != null && youtube.value.playerState == PlayerState.playing) {
+      unawaited(youtube.pauseVideo());
+      unawaited(_saveProgress());
+    }
   }
 
   void _onCaptureChanged(bool captured) {
@@ -657,7 +715,9 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     setState(() => _screenCaptured = captured);
     if (captured) {
       _controller?.pause();
-      _saveProgress();
+      final youtube = _youtubeController;
+      if (youtube != null) unawaited(youtube.pauseVideo());
+      unawaited(_saveProgress());
     }
   }
 
@@ -691,6 +751,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       _detachControllerListener(previous);
       await _disposeController(previous);
     }
+    await _disposeYoutubePlayer();
     if (!mounted) return;
     _lectureCancel?.cancel('Lecture metadata request superseded');
     final lectureCancel = CancelToken();
@@ -728,7 +789,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       });
       return;
     }
-    if (request is! RequestSuccess<ApiPlaybackDto>) {
+    if (request is! RequestSuccess<LecturePlaybackAuthorization>) {
       setState(() {
         _playerFailure =
             const ServerFailure('Playback authorization is unavailable.');
@@ -772,14 +833,41 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     } else if (progress case RequestFailure(:final failure)) {
       _progressFailure = failure;
     }
+    await _initializeAuthorizedSource(authorization, resumeSeconds);
+  }
+
+  Future<void> _initializeAuthorizedSource(
+    LecturePlaybackAuthorization authorization,
+    int resumeSeconds,
+  ) async {
+    switch (authorization.source) {
+      case ProtectedHlsVideoSource(:final manifestUri):
+        await _initializeHls(manifestUri, authorization, resumeSeconds);
+      case YouTubeVideoSource(:final videoId):
+        await _initializeYouTube(videoId, authorization, resumeSeconds);
+      case MockVideoSource():
+        if (mounted) {
+          setState(() {
+            _playerFailure = const BackendUnavailableFailure(
+                'Mock playback is unavailable in the authenticated player.');
+            _initializing = false;
+          });
+        }
+    }
+  }
+
+  Future<void> _initializeHls(
+    Uri manifestUri,
+    LecturePlaybackAuthorization authorization,
+    int resumeSeconds,
+  ) async {
     VideoPlayerController? pendingController;
     try {
-      final controller = VideoPlayerController.networkUrl(authorization.url);
+      final controller = VideoPlayerController.networkUrl(manifestUri);
       pendingController = controller;
       await controller.initialize();
       if (!mounted) {
         await _disposeController(controller);
-        pendingController = null;
         return;
       }
       final durationSeconds = controller.value.duration.inSeconds;
@@ -795,20 +883,108 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
         _initializing = false;
       });
       pendingController = null;
+      if (widget.fullscreen) _screenConfiguration = _configureFullscreen();
       _lastPositionSeconds = controller.value.position.inSeconds;
       _startExpiryTimer(authorization.expiresAt);
-    } catch (error, stackTrace) {
+    } catch (_) {
       if (pendingController != null) {
         await _disposeController(pendingController);
       }
-      AppLogger.error('Protected video initialization failed',
-          error: error, stackTrace: stackTrace, category: LogCategory.backend);
       if (mounted) {
         setState(() {
-          _playerFailure = Failure.fromException(error, stackTrace);
+          _playerFailure =
+              const NetworkFailure('Unable to initialize lecture playback.');
           _initializing = false;
         });
       }
+    }
+  }
+
+  Future<void> _initializeYouTube(
+    String videoId,
+    LecturePlaybackAuthorization authorization,
+    int resumeSeconds,
+  ) async {
+    // Lectures are hosted as unlisted YouTube videos, so an authorized
+    // YouTube source is production content. It must not be gated behind the
+    // `YOUTUBE_DEMO_ENABLED` debug flag, which is only for the demo screen.
+    try {
+      final languageCode = context.locale.languageCode == 'ar' ? 'ar' : 'en';
+      final controller = createYouTubeIFrameController(
+        videoId: videoId,
+        languageCode: languageCode,
+        startSeconds: resumeSeconds,
+      );
+      _youtubeController = controller;
+      _youtubeResumeSeconds = resumeSeconds;
+      _lastPositionSeconds = resumeSeconds;
+      _youtubePositionSubscription =
+          controller.videoStateStream.listen(_onYoutubePosition);
+      _youtubeValueSubscription =
+          controller.stream.listen(_onYoutubeValueChanged);
+      if (!mounted) {
+        await _disposeYoutubePlayer();
+        return;
+      }
+      setState(() => _initializing = false);
+      _startExpiryTimer(authorization.expiresAt);
+    } on FormatException {
+      if (mounted) {
+        setState(() {
+          _playerFailure = const ValidationFailure(
+              'YouTube player configuration is invalid.');
+          _initializing = false;
+        });
+      }
+    } catch (_) {
+      await _disposeYoutubePlayer();
+      if (mounted) {
+        setState(() {
+          _playerFailure =
+              const NetworkFailure('Unable to initialize lecture playback.');
+          _initializing = false;
+        });
+      }
+    }
+  }
+
+  void _onYoutubePosition(YoutubeVideoState state) {
+    if (_disposed || _youtubeController == null) return;
+    final positionSeconds = state.position.inSeconds;
+    final isPlaying =
+        _youtubeController?.value.playerState == PlayerState.playing;
+    final delta = positionSeconds - _lastPositionSeconds;
+    if (isPlaying && delta > 0 && delta <= 3) {
+      _watchedSeconds += delta;
+    }
+    _lastPositionSeconds = positionSeconds;
+    _progressCoordinator.record(
+      positionSeconds,
+      watchedSeconds: _watchedSeconds,
+      flush: !isPlaying,
+    );
+  }
+
+  void _onYoutubeValueChanged(YoutubePlayerValue value) {
+    if (_disposed || !mounted) return;
+    if (value.hasError) {
+      setState(() {
+        _playerFailure = const NetworkFailure('Lecture video is unavailable.');
+      });
+      unawaited(_youtubeController?.pauseVideo());
+      return;
+    }
+    if (value.playerState == PlayerState.ended && !_completionRequested) {
+      final durationSeconds = value.metaData.duration.inSeconds;
+      final policy = switch (_api.state.playback[_key]) {
+        RequestSuccess(:final data) => data.completionPolicy,
+        _ => null,
+      };
+      final canRequestCompletion = policy != null &&
+          durationSeconds > 0 &&
+          _watchedSeconds / durationSeconds >= policy.minimumWatchedRatio;
+      _completionRequested = canRequestCompletion;
+      unawaited(_saveProgress(completed: canRequestCompletion, flush: true));
     }
   }
 
@@ -822,13 +998,14 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
   }
 
   Future<void> _expirePlayback() async {
+    await _saveProgress(flush: true);
     final controller = _controller;
     if (controller != null && controller.value.isInitialized) {
-      await _saveProgress(flush: true);
       _detachControllerListener(controller);
       _controller = null;
       await _disposeController(controller);
     }
+    await _disposeYoutubePlayer();
     if (mounted) setState(() => _expired = true);
   }
 
@@ -850,12 +1027,8 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     if (!mounted || !identical(controller, _controller)) return;
     final value = controller.value;
     if (value.hasError) {
-      AppLogger.error('Protected video playback failed',
-          error: value.errorDescription ?? 'Unknown video playback error',
-          category: LogCategory.backend);
       setState(() {
-        _playerFailure =
-            NetworkFailure(value.errorDescription ?? 'Video playback failed.');
+        _playerFailure = const NetworkFailure('Lecture video playback failed.');
       });
       controller.pause();
       return;
@@ -895,12 +1068,16 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     bool completed = false,
     bool flush = true,
   }) async {
+    if (!lectureProgressTrackingEnabled) return;
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
+    final youtube = _youtubeController;
+    if (controller != null && controller.value.isInitialized) {
+      _lastPositionSeconds = controller.value.position.inSeconds;
+    } else if (youtube == null) {
       return;
     }
     _progressCoordinator.record(
-      controller.value.position.inSeconds,
+      _lastPositionSeconds,
       watchedSeconds: _watchedSeconds,
       completed: completed,
       flush: flush,
@@ -913,7 +1090,8 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     required int watchedSeconds,
     required bool completed,
   }) async {
-    if (firebase.FirebaseAuth.instance.currentUser?.uid != _accountId) {
+    if (!lectureProgressTrackingEnabled) return;
+    if (_currentAccountId() != _accountId) {
       throw const RequestCancelledFailure(
           'Playback progress belongs to a different account.');
     }
@@ -992,6 +1170,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
         _detachControllerListener(controller);
         await _disposeController(controller);
       }
+      await _disposeYoutubePlayer();
       if (!mounted) return;
       _authorizationCancel?.cancel('Lecture changed');
       _lectureCancel?.cancel('Lecture changed');
@@ -1018,6 +1197,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       _detachControllerListener(controller);
       await _disposeController(controller);
     }
+    await _disposeYoutubePlayer();
     if (mounted) {
       context.pushReplacementNamed(
         'dentalModule',
@@ -1056,6 +1236,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     final authorization = state.playback[_key];
     final progressRequest = state.progress[_key];
     final lectureDetailRequest = state.lectureDetails[_key];
+    final courseRequest = state.courses[widget.courseId];
     final lecturesRequest = state.lectures[widget.courseId];
     final lectures = switch (lecturesRequest) {
       RequestSuccess(:final data) => data.items,
@@ -1071,13 +1252,19 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       RequestSuccess(:final data) => data,
       _ => null,
     };
+    final course = switch (courseRequest) {
+      RequestSuccess(:final data) => data,
+      _ => null,
+    };
     final allowSeeking = auth?.completionPolicy?.allowSeeking ?? true;
+    final isYoutubePlayback = auth?.source is YouTubeVideoSource;
     return PopScope(
       canPop: !widget.fullscreen,
       onPopInvokedWithResult: (didPop, _) => _handleFullscreenBack(didPop),
       child: BlocListener<CandidateApiCubit, CandidateApiState>(
         listenWhen: (_, current) =>
-            _controller != null && !current.playback.containsKey(_key),
+            (_controller != null || _youtubeController != null) &&
+            !current.playback.containsKey(_key),
         listener: (_, __) => unawaited(_revokePlayback()),
         child: Stack(
           fit: StackFit.expand,
@@ -1090,6 +1277,17 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
               children: [
                 if (lecture != null) ...[
                   Text(lecture.title, style: context.textTheme.titleLarge),
+                  if (course != null || lecture.durationSeconds > 0)
+                    Text(
+                      [
+                        if (course != null) course.title,
+                        if (lecture.durationSeconds > 0)
+                          _formatDuration(
+                            Duration(seconds: lecture.durationSeconds),
+                          ),
+                      ].join(' · '),
+                      style: context.textTheme.bodySmall,
+                    ),
                   if (lecture.chapterTitle?.isNotEmpty ?? false)
                     Text(lecture.chapterTitle!),
                 ],
@@ -1103,13 +1301,12 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                     authorization == null ||
                     authorization is RequestInitial ||
                     authorization is RequestLoading)
-                  const Center(child: CircularProgressIndicator())
+                  const MedicalVideoSkeleton()
                 else if (_expired || _playerFailure is AccessExpiredFailure)
                   MedicalEmpty(
                     icon: Icons.lock_clock_outlined,
                     title: 'dental.accessExpired'.tr(),
-                    message:
-                        _playerFailure?.message ?? 'dental.accessExpired'.tr(),
+                    message: 'dental.accessExpired'.tr(),
                     action: AppButton(
                         label: 'dental.retry'.tr(), onPressed: _authorize),
                   )
@@ -1117,9 +1314,20 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                   _RemoteLectureError(
                       failure: _playerFailure!, retry: _authorize)
                 else if (auth == null)
-                  const Center(child: CircularProgressIndicator())
+                  const MedicalVideoSkeleton()
                 else ...[
-                  if (_controller case final controller?)
+                  if (auth.source case YouTubeVideoSource(:final videoId))
+                    if (_youtubeController case final youtube?)
+                      LectureYoutubePlayer(
+                        controller: youtube,
+                        videoId: videoId,
+                        startSeconds: _youtubeResumeSeconds,
+                        allowSeeking: allowSeeking,
+                        onRetry: _authorize,
+                      )
+                    else
+                      const MedicalVideoSkeleton()
+                  else if (_controller case final controller?)
                     AspectRatio(
                       aspectRatio: controller.value.aspectRatio,
                       child: LayoutBuilder(
@@ -1145,71 +1353,74 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                       ),
                     )
                   else
-                    const Center(child: CircularProgressIndicator()),
-                  if (_controller case final controller?)
-                    VideoProgressIndicator(
-                      controller,
-                      allowScrubbing: allowSeeking,
-                      colors: VideoProgressColors(
-                        playedColor: context.colors.primary,
-                        bufferedColor:
-                            context.colors.primary.withValues(alpha: 0.3),
-                        backgroundColor: context.colors.outlineVariant,
-                      ),
-                    ),
-                  if (_controller case final controller?) ...[
-                    Row(children: [
-                      IconButton(
-                        tooltip: 'dental.seekBack'.tr(),
-                        onPressed:
-                            allowSeeking ? () => _seek(controller, -10) : null,
-                        icon: const Icon(Icons.replay_10),
-                      ),
-                      Expanded(
-                        child: AppButton(
-                          label: controller.value.isPlaying
-                              ? 'dental.pause'.tr()
-                              : 'dental.play'.tr(),
-                          onPressed: controller.value.isPlaying
-                              ? controller.pause
-                              : () => _playOrReplay(controller),
+                    const MedicalVideoSkeleton(),
+                  if (!isYoutubePlayback)
+                    if (_controller case final controller?)
+                      VideoProgressIndicator(
+                        controller,
+                        allowScrubbing: allowSeeking,
+                        colors: VideoProgressColors(
+                          playedColor: context.colors.primary,
+                          bufferedColor:
+                              context.colors.primary.withValues(alpha: 0.3),
+                          backgroundColor: context.colors.outlineVariant,
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'dental.seekForward'.tr(),
-                        onPressed:
-                            allowSeeking ? () => _seek(controller, 10) : null,
-                        icon: const Icon(Icons.forward_10),
-                      ),
-                      PopupMenuButton<double>(
-                        tooltip: 'dental.playbackSpeed'.tr(),
-                        initialValue: controller.value.playbackSpeed,
-                        onSelected: controller.setPlaybackSpeed,
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(value: 0.5, child: Text('0.5×')),
-                          PopupMenuItem(value: 1, child: Text('1×')),
-                          PopupMenuItem(value: 1.5, child: Text('1.5×')),
-                          PopupMenuItem(value: 2, child: Text('2×')),
-                        ],
-                        child: Padding(
-                          padding: EdgeInsets.all(AppSpacing.sm),
-                          child: Text('${controller.value.playbackSpeed}×'),
+                  if (!isYoutubePlayback)
+                    if (_controller case final controller?) ...[
+                      Row(children: [
+                        IconButton(
+                          tooltip: 'dental.seekBack'.tr(),
+                          onPressed: allowSeeking
+                              ? () => _seek(controller, -10)
+                              : null,
+                          icon: const Icon(Icons.replay_10),
                         ),
+                        Expanded(
+                          child: AppButton(
+                            label: controller.value.isPlaying
+                                ? 'dental.pause'.tr()
+                                : 'dental.play'.tr(),
+                            onPressed: controller.value.isPlaying
+                                ? controller.pause
+                                : () => _playOrReplay(controller),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'dental.seekForward'.tr(),
+                          onPressed:
+                              allowSeeking ? () => _seek(controller, 10) : null,
+                          icon: const Icon(Icons.forward_10),
+                        ),
+                        PopupMenuButton<double>(
+                          tooltip: 'dental.playbackSpeed'.tr(),
+                          initialValue: controller.value.playbackSpeed,
+                          onSelected: controller.setPlaybackSpeed,
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(value: 0.5, child: Text('0.5×')),
+                            PopupMenuItem(value: 1, child: Text('1×')),
+                            PopupMenuItem(value: 1.5, child: Text('1.5×')),
+                            PopupMenuItem(value: 2, child: Text('2×')),
+                          ],
+                          child: Padding(
+                            padding: EdgeInsets.all(AppSpacing.sm),
+                            child: Text('${controller.value.playbackSpeed}×'),
+                          ),
+                        ),
+                      ]),
+                      AppButton(
+                        label: (widget.fullscreen
+                                ? 'dental.exitFullscreen'
+                                : 'dental.fullscreen')
+                            .tr(),
+                        variant: ButtonVariant.outline,
+                        onPressed: widget.fullscreen
+                            ? () => _exitFullscreen(controller)
+                            : _toggleFullscreenRoute,
                       ),
-                    ]),
-                    AppButton(
-                      label: (widget.fullscreen
-                              ? 'dental.exitFullscreen'
-                              : 'dental.fullscreen')
-                          .tr(),
-                      variant: ButtonVariant.outline,
-                      onPressed: widget.fullscreen
-                          ? () => _exitFullscreen(controller)
-                          : _toggleFullscreenRoute,
-                    ),
-                    Text(
-                        '${_formatDuration(controller.value.position)} / ${_formatDuration(controller.value.duration)}'),
-                  ],
+                      Text(
+                          '${_formatDuration(controller.value.position)} / ${_formatDuration(controller.value.duration)}'),
+                    ],
                   Row(children: [
                     IconButton(
                       tooltip: 'dental.previousLecture'.tr(),
@@ -1241,18 +1452,21 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                     variant: ButtonVariant.outline,
                     onPressed: () => _openRelated('dentalAsk'),
                   ),
-                  if (_progressFailure != null)
+                  if (lectureProgressTrackingEnabled &&
+                      _progressFailure != null)
                     _RemoteLectureError(
                         failure: _progressFailure!,
                         retry: () => _saveProgress()),
-                  if (_completed) Text('dental.completed'.tr()),
+                  if (lectureProgressTrackingEnabled && _completed)
+                    Text('dental.completed'.tr()),
                   if (!_networkAvailable) Text('dental.connectionError'.tr()),
-                  if (progressRequest is RequestSuccess)
+                  if (lectureProgressTrackingEnabled &&
+                      progressRequest is RequestSuccess)
                     Text('dental.progressSaved'.tr()),
                 ],
               ],
             ),
-            if (_screenCaptured || _lifecycleBlocked)
+            if ((_screenCaptured || _lifecycleBlocked) && !isYoutubePlayback)
               const ColoredBox(color: Colors.black),
           ],
         ),
@@ -1264,6 +1478,10 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     final controller = _controller;
     if (controller != null && controller.value.isPlaying) {
       await controller.pause();
+    }
+    final youtube = _youtubeController;
+    if (youtube?.value.playerState == PlayerState.playing) {
+      await youtube!.pauseVideo();
     }
     await _saveProgress(flush: true);
     if (!mounted) return;
@@ -1281,6 +1499,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       _detachControllerListener(controller);
       await _disposeController(controller);
     }
+    await _disposeYoutubePlayer();
     if (mounted) {
       setState(() {
         _expired = true;
@@ -1336,18 +1555,35 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       _detachControllerListener(controller);
       unawaited(_disposeController(controller));
     }
+    unawaited(_disposeYoutubePlayer());
     super.dispose();
+  }
+
+  Future<void> _disposeYoutubePlayer() async {
+    final positionSubscription = _youtubePositionSubscription;
+    _youtubePositionSubscription = null;
+    final valueSubscription = _youtubeValueSubscription;
+    _youtubeValueSubscription = null;
+    await positionSubscription?.cancel();
+    await valueSubscription?.cancel();
+    final controller = _youtubeController;
+    _youtubeController = null;
+    if (controller == null) return;
+    try {
+      await controller.close();
+    } catch (_) {
+      AppLogger.warning('YouTube player disposal failed',
+          category: LogCategory.app);
+    }
   }
 
   Future<void> _disposeController(VideoPlayerController controller) async {
     try {
       await controller.pause();
       await controller.dispose();
-    } catch (error, stackTrace) {
+    } catch (_) {
       AppLogger.warning(
         'Video controller disposal failed',
-        error: error,
-        stackTrace: stackTrace,
         category: LogCategory.app,
       );
     }

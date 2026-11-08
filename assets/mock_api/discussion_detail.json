@@ -1,0 +1,37 @@
+{
+  "data": {
+    "id": "dsc_1",
+    "title": "Study plan for the module exam",
+    "body": "How are you all splitting the two lectures before the exam?",
+    "author_name": "Mahmoud A.",
+    "moderation_status": "approved",
+    "created_at": "2026-11-01T09:00:00Z",
+    "replies_count": 2,
+    "is_mine": false,
+    "resolved": false,
+    "replies": [
+      {
+        "id": "dsc_1_r1",
+        "body": "I do one lecture per evening and the quiz the next morning.",
+        "author_name": "Sara M.",
+        "moderation_status": "approved",
+        "created_at": "2026-11-01T12:30:00Z",
+        "is_mine": false,
+        "is_instructor": false,
+        "parent_id": "dsc_1",
+        "replies": []
+      },
+      {
+        "id": "dsc_1_r2",
+        "body": "Re-watch at 1.5x, then take the quiz without notes.",
+        "author_name": "Dr. Omar",
+        "moderation_status": "approved",
+        "created_at": "2026-11-01T18:05:00Z",
+        "is_mine": false,
+        "is_instructor": true,
+        "parent_id": "dsc_1",
+        "replies": []
+      }
+    ]
+  }
+}

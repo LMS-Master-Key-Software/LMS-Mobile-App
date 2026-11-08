@@ -37,47 +37,13 @@ StartupDestination resolveStartupDestination({
         RouteAccess.verifyEmailUri(user.email).toString(),
         reason: 'email-unverified',
       ),
-    SessionUnauthenticated() => onboardingComplete
-        ? const StartupRoute(AppRoutes.login, reason: 'returning-guest')
-        : const StartupRoute(AppRoutes.onboarding, reason: 'first-launch'),
+    SessionUnauthenticated() =>
+      const StartupRoute(AppRoutes.login, reason: 'no-session'),
     SessionExpired() => StartupRoute(
         RouteAccess.loginUri(AppRoutes.home, sessionExpired: true).toString(),
         reason: 'session-expired',
       ),
-    SessionAuthenticated() => _resolveCandidateDestination(candidate),
-  };
-}
-
-StartupDestination _resolveCandidateDestination(CandidateState candidate) {
-  if (candidate.device == DeviceStatus.mismatch ||
-      candidate.device == DeviceStatus.resetRequired) {
-    return const StartupRoute(
-      AppRoutes.deviceInfo,
-      reason: 'device-restriction',
-    );
-  }
-
-  return switch (candidate.status) {
-    VerificationStatus.unregistered => const StartupRoute(
-        AppRoutes.candidateWelcome,
-        reason: 'candidate-registration',
-      ),
-    VerificationStatus.profileIncomplete => const StartupRoute(
-        AppRoutes.candidateProfile,
-        reason: 'candidate-profile-incomplete',
-      ),
-    VerificationStatus.notSubmitted ||
-    VerificationStatus.uploading ||
-    VerificationStatus.pending ||
-    VerificationStatus.rejected ||
-    VerificationStatus.blocked =>
-      const StartupRoute(
-        AppRoutes.verificationStatus,
-        reason: 'candidate-verification',
-      ),
-    VerificationStatus.approved => const StartupRoute(
-        AppRoutes.dentalDashboard,
-        reason: 'candidate-dashboard',
-      ),
+    SessionAuthenticated() =>
+      const StartupRoute(AppRoutes.home, reason: 'account-state-check'),
   };
 }

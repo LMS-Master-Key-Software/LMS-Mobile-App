@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "id": "ntf_1",
+      "title": "Module exam unlocked",
+      "body": "You can now take the Dental Foundations exam.",
+      "category": "quizzes",
+      "read_at": null,
+      "created_at": "2026-11-06T07:30:00Z"
+    },
+    {
+      "id": "ntf_2",
+      "title": "Certificate issued",
+      "body": "Your Dental Foundations certificate is ready.",
+      "category": "announcements",
+      "read_at": null,
+      "created_at": "2026-11-04T12:01:00Z"
+    },
+    {
+      "id": "ntf_3",
+      "title": "Reply on your comment",
+      "body": "Dr. Omar replied to your question on Oral anatomy.",
+      "category": "discussions",
+      "read_at": "2026-11-05T09:00:00Z",
+      "created_at": "2026-11-02T11:41:00Z"
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 3 }
+}

@@ -23,6 +23,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
+    final auth = FakeAuthRepository()..restoredUser = verifiedUser;
+    addTearDown(auth.dispose);
     appRouter.go(AppRoutes.onboarding);
     await EasyLocalization.ensureInitialized();
     await tester.pumpWidget(EasyLocalization(
@@ -30,7 +32,7 @@ void main() {
       path: 'assets/translations',
       fallbackLocale: const Locale('en'),
       saveLocale: false,
-      child: const StateWrapper(child: App()),
+      child: StateWrapper(authRepository: auth, child: const App()),
     ));
     await tester.pumpAndSettle();
     appRouter.go(AppRoutes.home);

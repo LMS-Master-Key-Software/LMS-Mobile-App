@@ -1,0 +1,8 @@
+{
+  "data": {
+    "is_newly_registered": true,
+    "password_change_required": true,
+    "profile_complete": false,
+    "password_changed_at": null
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "message": "The given data was invalid.",
+  "errors": {
+    "password": ["The password must be at least 8 characters."]
+  },
+  "request_id": "1762330000123456-8"
+}

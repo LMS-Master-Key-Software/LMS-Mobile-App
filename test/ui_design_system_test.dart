@@ -8,16 +8,31 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('light theme exposes the clinical palette and semantic colors', () {
-    final theme = buildLightTheme(primaryColorHex: '#12304A');
+  test('light theme exposes the Master Key Academy brand palette', () {
+    final theme = buildLightTheme(primaryColorHex: '#450E20');
     final colors = theme.extension<AppColorsExtension>()!;
 
-    expect(theme.colorScheme.primary, const Color(0xFF12304A));
-    expect(theme.colorScheme.secondary, const Color(0xFF087F8C));
-    expect(theme.colorScheme.tertiary, const Color(0xFF946100));
-    expect(colors.focus, const Color(0xFF087F8C));
-    expect(colors.skeleton, const Color(0xFFE8EEF2));
+    expect(theme.colorScheme.primary, const Color(0xFF450E20));
+    expect(theme.colorScheme.secondary, const Color(0xFFC9A24A));
+    expect(theme.colorScheme.tertiary, const Color(0xFF8A3B55));
+    expect(theme.colorScheme.surface, const Color(0xFFFFFFFF));
+    expect(theme.colorScheme.surfaceContainer, const Color(0xFFFFF8E8));
+    expect(colors.gold, const Color(0xFFF0CA68));
+    expect(colors.focus, const Color(0xFF6E1B35));
+    expect(colors.skeleton, const Color(0xFFF7EFDF));
     expect(theme.textTheme.bodyMedium!.letterSpacing, isNull);
+  });
+
+  test('dark theme keeps gold accents on burgundy-tinted surfaces', () {
+    final theme = buildDarkTheme(primaryColorHex: '#F0CA68');
+    final colors = theme.extension<AppColorsExtension>()!;
+
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.colorScheme.primary, const Color(0xFFF0CA68));
+    expect(theme.colorScheme.onPrimary, const Color(0xFF320914));
+    expect(theme.colorScheme.surface, const Color(0xFF1A1214));
+    expect(colors.gold, const Color(0xFFF0CA68));
+    expect(colors.skeleton, const Color(0xFF332126));
   });
 
   testWidgets('button has a readable accessible action at large text scale',

@@ -11,20 +11,20 @@ abstract final class AppBorders {
 
   // ── Border Radii ──────────────────────────────────────────────────────────
 
-  /// 4 pt — subtle rounding, used for small chips, badges.
-  static const BorderRadius xs = BorderRadius.all(Radius.circular(4));
+  /// 6 pt — subtle rounding, used for small chips, badges.
+  static const BorderRadius xs = BorderRadius.all(Radius.circular(6));
 
-  /// 8 pt — standard rounding for buttons, text fields.
-  static const BorderRadius sm = BorderRadius.all(Radius.circular(8));
+  /// 10 pt — compact rounding for dense controls.
+  static const BorderRadius sm = BorderRadius.all(Radius.circular(10));
 
-  /// 12 pt — medium rounding for cards, list tiles.
-  static const BorderRadius md = BorderRadius.all(Radius.circular(12));
+  /// 14 pt — standard rounding for buttons, text fields.
+  static const BorderRadius md = BorderRadius.all(Radius.circular(14));
 
-  /// 16 pt — large rounding for modals, bottom sheets.
-  static const BorderRadius lg = BorderRadius.all(Radius.circular(16));
+  /// 20 pt — premium rounding for cards and panels.
+  static const BorderRadius lg = BorderRadius.all(Radius.circular(20));
 
-  /// 24 pt — extra large rounding for dialogs, feature cards.
-  static const BorderRadius xl = BorderRadius.all(Radius.circular(24));
+  /// 28 pt — extra large rounding for dialogs, feature cards.
+  static const BorderRadius xl = BorderRadius.all(Radius.circular(28));
 
   /// 28 pt — Material 3 bottom sheet top radius.
   static const BorderRadius bottomSheet = BorderRadius.vertical(
@@ -50,17 +50,17 @@ abstract final class AppBorders {
 
   // ── RoundedRectangleBorder shapes (for ShapeBorder APIs) ─────────────────
 
-  /// Small rounded rectangle shape (8 pt).
+  /// Small rounded rectangle shape (10 pt).
   static const RoundedRectangleBorder shapeSm = RoundedRectangleBorder(
     borderRadius: sm,
   );
 
-  /// Medium rounded rectangle shape (12 pt).
+  /// Medium rounded rectangle shape (14 pt).
   static const RoundedRectangleBorder shapeMd = RoundedRectangleBorder(
     borderRadius: md,
   );
 
-  /// Large rounded rectangle shape (16 pt).
+  /// Large rounded rectangle shape (20 pt).
   static const RoundedRectangleBorder shapeLg = RoundedRectangleBorder(
     borderRadius: lg,
   );

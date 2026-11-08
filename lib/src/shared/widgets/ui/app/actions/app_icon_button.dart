@@ -119,7 +119,7 @@ class AppIconButton extends StatelessWidget {
           ? Duration.zero
           : AppDurations.fast,
       opacity: isDisabled ? 0.6 : 1.0,
-      child: button,
+      child: PressableScale(enabled: !isDisabled, child: button),
     );
     if (tooltip == null) return animatedButton;
 

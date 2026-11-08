@@ -2,6 +2,9 @@ import 'package:cources/src/imports/core_imports.dart';
 import 'package:cources/src/imports/packages_imports.dart';
 import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/routing/route_access.dart';
+import 'package:cources/src/features/auth/data/repositories/account_state_repository.dart';
+import 'package:cources/src/services/api/api_runtime.dart';
+import 'package:cources/src/config/delivered_features.dart';
 
 /// Blocks account-only destinations while the session is unknown or absent.
 ///
@@ -12,10 +15,12 @@ class AuthGate extends StatefulWidget {
     super.key,
     required this.location,
     required this.child,
+    this.checkAccountState = true,
   });
 
   final String location;
   final Widget child;
+  final bool checkAccountState;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -23,6 +28,50 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   bool _redirectScheduled = false;
+  Future<void>? _accountCheck;
+  String? _checkedUserId;
+  int _checkGeneration = 0;
+  bool _accountApproved = false;
+  String? _accountError;
+
+  void _checkAccount(String userId) {
+    if (_checkedUserId == userId && _accountCheck != null) return;
+    _checkedUserId = userId;
+    _accountApproved = false;
+    _accountError = null;
+    _accountCheck = _loadAccount(++_checkGeneration);
+  }
+
+  Future<void> _loadAccount(int generation) async {
+    final result = await AccountStateRepository().load();
+    if (!mounted || generation != _checkGeneration) return;
+    final failure = result.getLeft().toNullable();
+    if (failure != null) {
+      if (failure is PasswordChangeRequiredFailure) {
+        _schedule(AppRoutes.changePassword);
+        return;
+      }
+      setState(() => _accountError = failure.message);
+      return;
+    }
+    final flags = result.getRight().toNullable()!;
+    if (flags.isNewlyRegistered) {
+      _schedule(AppRoutes.changePassword);
+    } else if (!flags.profileComplete &&
+        DeliveredFeatures.profileCompletionBlocks) {
+      // The profile update endpoint is not delivered yet, so in real mode an
+      // incomplete profile must not trap the candidate.
+      _schedule(AppRoutes.completeProfile);
+    } else {
+      setState(() => _accountApproved = true);
+    }
+  }
+
+  void _retryAccount() {
+    _checkedUserId = null;
+    final user = context.read<SessionBloc>().state.userOrNull;
+    if (user != null) setState(() => _checkAccount(user.id));
+  }
 
   void _schedule(String location) {
     if (_redirectScheduled) return;
@@ -44,8 +93,32 @@ class _AuthGateState extends State<AuthGate> {
       listener: (context, state) => _redirectFor(state),
       builder: (context, state) {
         switch (state) {
-          case SessionAuthenticated():
-            return widget.child;
+          case SessionAuthenticated(:final user):
+            if (!widget.checkAccountState ||
+                AppConfig.apiRuntime.mode == ApiRuntimeMode.mock) {
+              return widget.child;
+            }
+            _checkAccount(user.id);
+            if (_accountApproved) return widget.child;
+            if (_accountError != null) {
+              return Scaffold(
+                body: SafeArea(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_accountError!),
+                        AppButton(
+                          label: 'status.retry'.tr(),
+                          onPressed: _retryAccount,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+            return _loading(context, 'auth.checking_session'.tr());
           case SessionUnknown():
             return _loading(context, 'auth.checking_session'.tr());
           case SessionEmailUnverified():

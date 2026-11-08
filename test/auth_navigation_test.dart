@@ -1,6 +1,5 @@
 import 'package:cources/src/features/auth/presentation/providers/auth_bloc.dart';
 import 'package:cources/src/features/auth/presentation/screens/login_screen.dart';
-import 'package:cources/src/features/auth/presentation/screens/signup_screen.dart';
 import 'package:cources/src/routing/app_routes.dart';
 import 'package:cources/src/theme/theme.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -19,12 +18,8 @@ void main() {
     await EasyLocalization.ensureInitialized();
     final repository = FakeAuthRepository();
     final router = GoRouter(
-      initialLocation: AppRoutes.signup,
+      initialLocation: AppRoutes.login,
       routes: [
-        GoRoute(
-          path: AppRoutes.signup,
-          builder: (context, state) => const SignupScreen(),
-        ),
         GoRoute(
           path: AppRoutes.login,
           builder: (context, state) => const LoginScreen(),
@@ -65,12 +60,8 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.byType(SignupScreen), findsOneWidget);
-    expect(find.text('MK'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('MK'), findsOneWidget);
     expect(find.text('Continue as guest'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));

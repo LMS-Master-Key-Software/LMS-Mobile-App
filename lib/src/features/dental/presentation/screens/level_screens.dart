@@ -24,13 +24,6 @@ class DentalDashboardScreen extends StatelessWidget {
         MedicalPanel(child: Text('dental.courseApiUnavailable'.tr())),
       MedicalPanel(
           child: AppListTile(
-              title: 'dental.verificationStatus'.tr(),
-              subtitle: state.status.name,
-              leading: const Icon(Icons.verified_user_outlined),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.pushNamed('verificationStatus'))),
-      MedicalPanel(
-          child: AppListTile(
               title: 'dental.myLevel'.tr(),
               subtitle: level == null
                   ? 'dental.notAssigned'.tr()
@@ -54,8 +47,7 @@ class DentalDashboardScreen extends StatelessWidget {
           MedicalPanel(
               child: AppListTile(
                   title: module.title,
-                  subtitle:
-                      '${module.lectures.where((item) => state.completed.contains(item.id)).length} / ${module.lectures.length} ${'dental.completed'.tr()}',
+                  subtitle: module.description,
                   leading: const Icon(Icons.play_circle_outline),
                   onTap: () => context.pushNamed('dentalModule',
                       pathParameters: {'id': module.id}))),
@@ -65,12 +57,8 @@ class DentalDashboardScreen extends StatelessWidget {
             title: 'dental.accessPending'.tr(),
             message: 'dental.dashboardPendingHint'.tr(),
             action: AppButton(
-                label: 'dental.verificationStatus'.tr(),
-                onPressed: () => context.pushNamed('verificationStatus'))),
-      AppButton(
-          label: 'dental.announcements'.tr(),
-          variant: ButtonVariant.outline,
-          onPressed: () => context.pushNamed('dentalAnnouncements')),
+                label: 'mvp.help_support'.tr(),
+                onPressed: () => context.pushNamed('helpSupport'))),
       AppButton(
           label: 'dental.notifications'.tr(),
           variant: ButtonVariant.outline,
@@ -385,9 +373,6 @@ class DentalModuleScreen extends StatelessWidget {
                         '${lecture.minutes} ${'mvp.minutes'.tr()} · ${context.watch<CandidateCubit>().state.completed.contains(lecture.id) ? 'dental.completed'.tr() : 'dental.notWatched'.tr()}',
                     leading: const Icon(Icons.play_circle_outline),
                     onTap: () {
-                      context
-                          .read<CandidateCubit>()
-                          .markLectureViewed(lecture.id);
                       context.pushNamed('dentalLecture', pathParameters: {
                         'module': module.id,
                         'lecture': lecture.id
@@ -398,10 +383,6 @@ class DentalModuleScreen extends StatelessWidget {
               variant: ButtonVariant.outline,
               onPressed: () => context.pushNamed('dentalConversation',
                   pathParameters: {'id': module.id})),
-          AppButton(
-              label: 'dental.announcements'.tr(),
-              variant: ButtonVariant.outline,
-              onPressed: () => context.pushNamed('dentalAnnouncements')),
         ]));
   }
 }

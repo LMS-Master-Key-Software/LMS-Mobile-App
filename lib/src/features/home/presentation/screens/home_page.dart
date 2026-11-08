@@ -5,6 +5,8 @@ import 'package:cources/src/features/learning/presentation/bloc/learning_bloc.da
 import 'package:cources/src/features/profile/presentation/bloc/profile_cubit.dart';
 import 'package:cources/src/features/dental/presentation/bloc/candidate_cubit.dart';
 import 'package:cources/src/features/home/presentation/screens/dental_home_tabs.dart';
+import 'package:cources/src/features/dental/presentation/bloc/candidate_api_cubit.dart';
+import 'package:cources/src/services/api/api_runtime.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -12,27 +14,111 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tab = context.select((CourseBloc bloc) => bloc.state.tabIndex);
+    if (GoRouterState.of(context).uri.queryParameters['tab'] == 'learning' &&
+        tab != 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          context.read<CourseBloc>().add(const CourseTabChanged(1));
+        }
+      });
+    }
     const pages = <Widget>[
       DentalHomeTab(),
-      DentalLevelTab(),
       DentalLearningTab(),
       DentalDiscussionsTab(),
       DentalProfileTab(),
     ];
     final selectedIndex = tab.clamp(0, pages.length - 1);
+    final notifications =
+        context.watch<CandidateApiCubit>().state.notifications;
+    if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real &&
+        notifications is RequestInitial) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          context.read<CandidateApiCubit>().loadNotifications();
+        }
+      });
+    }
+    final unread = switch (notifications) {
+      RequestSuccess(:final data) =>
+        data.items.where((item) => !item.read).length,
+      _ => 0,
+    };
     return Scaffold(
-      body: SafeArea(child: pages[selectedIndex]),
+      appBar: AppBar(
+        title: Text([
+          'medical.home',
+          'mvp.my_learning',
+          'dental.discussions',
+          'dental.navProfile',
+        ][selectedIndex]
+            .tr()),
+        actions: [
+          AnimatedNotificationBell(
+            unread: unread,
+            tooltip: 'medical.notifications'.tr(),
+            onPressed: () => context.pushNamed('notifications'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          switchInCurve: AppCurves.decelerate,
+          switchOutCurve: AppCurves.standard,
+          transitionBuilder: (child, animation) {
+            final fade = CurvedAnimation(
+              parent: animation,
+              curve: AppCurves.decelerate,
+            );
+            return FadeTransition(
+              opacity: fade,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.015),
+                  end: Offset.zero,
+                ).animate(fade),
+                child: child,
+              ),
+            );
+          },
+          child: KeyedSubtree(
+            key: ValueKey(selectedIndex),
+            child: pages[selectedIndex],
+          ),
+        ),
+      ),
       bottomNavigationBar: PremiumFloatingBottomNav(
         selectedIndex: selectedIndex,
+        icons: const [
+          Icons.home_rounded,
+          Icons.school_rounded,
+          Icons.forum_rounded,
+          Icons.person_rounded,
+        ],
+        inactiveIcons: const [
+          Icons.home_outlined,
+          Icons.school_outlined,
+          Icons.forum_outlined,
+          Icons.person_outline_rounded,
+        ],
         labels: [
           'medical.home'.tr(),
-          'dental.navMyLevel'.tr(),
           'mvp.my_learning'.tr(),
           'dental.discussions'.tr(),
           'dental.navProfile'.tr(),
         ],
-        onDestinationSelected: (index) =>
-            context.read<CourseBloc>().add(CourseTabChanged(index)),
+        onDestinationSelected: (index) {
+          if (GoRouterState.of(context)
+              .uri
+              .queryParameters
+              .containsKey('tab')) {
+            context.go(AppRoutes.home);
+          }
+          context.read<CourseBloc>().add(CourseTabChanged(index));
+        },
       ),
     );
   }
@@ -151,7 +237,7 @@ class LegacyHomeTab extends StatelessWidget {
           AppButton(
               label: 'dental.dashboard'.tr(),
               onPressed: () => context.pushNamed('dentalDashboard'),
-              color: Colors.white,
+              color: context.colors.onPrimary,
               textColor: context.colors.primary),
         ]),
       ),
@@ -342,8 +428,17 @@ class LegacyAccountTab extends StatelessWidget {
             style: context.textTheme.headlineSmall
                 ?.copyWith(fontWeight: FontWeight.w700)),
         SizedBox(height: AppSpacing.lg),
-        CircleAvatar(
-            radius: AppSpacing.xl, child: const Icon(Icons.person_outline)),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.9, end: 1),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 280),
+          curve: Curves.easeOutBack,
+          builder: (context, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+          child: CircleAvatar(
+              radius: AppSpacing.xl, child: const Icon(Icons.person_outline)),
+        ),
         SizedBox(height: AppSpacing.md),
         Center(
             child: Text(
@@ -360,10 +455,6 @@ class LegacyAccountTab extends StatelessWidget {
             title: 'dental.dashboard'.tr(),
             leading: const Icon(Icons.school_outlined),
             onTap: () => context.pushNamed('dentalDashboard')),
-        AppListTile(
-            title: 'dental.verificationStatus'.tr(),
-            leading: const Icon(Icons.verified_user_outlined),
-            onTap: () => context.pushNamed('verificationStatus')),
         AppListTile(
             title: 'dental.myLevel'.tr(),
             leading: const Icon(Icons.layers_outlined),
@@ -388,10 +479,6 @@ class LegacyAccountTab extends StatelessWidget {
             title: 'wave.studyTools'.tr(),
             leading: const Icon(Icons.style_outlined),
             onTap: () => context.pushNamed('studyTools')),
-        AppListTile(
-            title: 'wave.reminderPreferences'.tr(),
-            leading: const Icon(Icons.schedule_outlined),
-            onTap: () => context.pushNamed('reminderPreferences')),
         AppListTile(
             title: 'mvp.my_certificates'.tr(),
             leading: const Icon(Icons.workspace_premium_outlined),

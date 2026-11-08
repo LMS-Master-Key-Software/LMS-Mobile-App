@@ -28,7 +28,7 @@ class FirebaseIdTokenProvider implements ApiTokenProvider {
 class StoredBearerTokenProvider implements ApiTokenProvider {
   const StoredBearerTokenProvider(this.store);
 
-  final AuthTokenStore store;
+  final AuthTokenStorage store;
 
   @override
   Future<String?> token() => store.read();

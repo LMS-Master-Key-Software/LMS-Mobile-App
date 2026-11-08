@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../services/auth_token_store.dart';
 import '../services/api_token_provider.dart';
 import '../services/device_identity_service.dart';
+import '../services/installation_secret_service.dart';
 import '../services/session_expiry_service.dart';
 import '../utils/logger.dart';
 
@@ -13,18 +14,20 @@ class AuthTokenInterceptor extends Interceptor {
     AuthTokenStore? tokenStore,
     ApiTokenProvider? tokenProvider,
     DeviceIdentityService? deviceIdentity,
+    InstallationSecretService? installationSecret,
     SessionExpiryService? sessionExpiry,
   })  : _tokenProvider = tokenProvider ??
-            (tokenStore == null
-                ? const FirebaseIdTokenProvider()
-                : StoredBearerTokenProvider(tokenStore)),
+            StoredBearerTokenProvider(tokenStore ?? AuthTokenStore.instance),
         _deviceIdentity = deviceIdentity ?? DeviceIdentityService.instance,
+        _installationSecret =
+            installationSecret ?? InstallationSecretService.instance,
         _sessionExpiry = sessionExpiry ?? SessionExpiryService.instance;
 
   static const String _tokenAttachedKey = 'auth.token_attached';
 
   final ApiTokenProvider _tokenProvider;
   final DeviceIdentityService _deviceIdentity;
+  final InstallationSecretService _installationSecret;
   final SessionExpiryService _sessionExpiry;
 
   @override
@@ -37,7 +40,6 @@ class AuthTokenInterceptor extends Interceptor {
         final token = await _tokenProvider.token();
         if (token != null && token.isNotEmpty) {
           options.headers['Authorization'] = 'Bearer $token';
-          options.headers['Authorization'] = 'Bearer $token';
           options.extra[_tokenAttachedKey] = true;
         }
 
@@ -47,6 +49,12 @@ class AuthTokenInterceptor extends Interceptor {
           options.headers[DeviceIdentityService.platformHeaderName] =
               _deviceIdentity.platform;
         }
+
+        final secret = await _installationSecret.getSecret();
+        if (!InstallationSecretService.isValid(secret)) {
+          throw StateError('Installation secret is invalid.');
+        }
+        options.headers[InstallationSecretService.headerName] = secret;
       }
       handler.next(options);
     } catch (error) {

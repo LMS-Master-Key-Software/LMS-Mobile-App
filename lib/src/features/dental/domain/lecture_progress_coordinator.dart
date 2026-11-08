@@ -220,7 +220,10 @@ class LectureProgressCoordinator {
         _flushFailed = true;
         return;
       }
-      final sample = _pending!;
+      // `_pending` is re-read after the await above: a concurrent reconcile or
+      // close can clear it while the store write is in flight.
+      final sample = _pending;
+      if (sample == null) return;
       _pending = null;
       if (_lastPersisted?.positionSeconds == sample.positionSeconds &&
           _lastPersisted?.watchedSeconds == sample.watchedSeconds &&

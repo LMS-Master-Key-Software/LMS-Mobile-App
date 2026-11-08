@@ -2,7 +2,7 @@ import 'app_routes.dart';
 
 /// Central route policy for authentication-only destinations.
 ///
-/// Candidate welcome remains public for registration. Protected content still
+/// Candidate welcome remains public. Protected content still
 /// requires server authorization beyond these client-side route checks.
 abstract final class RouteAccess {
   static const List<String> _protectedPrefixes = <String>[
@@ -26,7 +26,6 @@ abstract final class RouteAccess {
     return path == AppRoutes.onboarding ||
         path == AppRoutes.splash ||
         path == AppRoutes.login ||
-        path == AppRoutes.signup ||
         path == AppRoutes.forgotPassword ||
         path == AppRoutes.verifyEmail ||
         path == AppRoutes.resetPassword;

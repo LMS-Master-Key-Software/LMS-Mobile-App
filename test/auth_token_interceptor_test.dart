@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cources/src/middleware/auth_token_interceptor.dart';
 import 'package:cources/src/services/auth_token_store.dart';
 import 'package:cources/src/services/device_identity_service.dart';
+import 'package:cources/src/services/installation_secret_service.dart';
 import 'package:cources/src/services/session_expiry_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,14 @@ class _FakeDeviceIdentity implements DeviceIdentityService {
   String get platform => 'test';
 }
 
+class _FakeInstallationSecret implements InstallationSecretService {
+  static const secret =
+      '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+  @override
+  Future<String> getSecret() async => secret;
+}
+
 class _UnauthorizedAdapter implements HttpClientAdapter {
   RequestOptions? lastRequest;
 
@@ -66,6 +75,7 @@ Dio _dioWith(_UnauthorizedAdapter adapter, _FakeTokenStore tokenStore) {
     AuthTokenInterceptor(
       tokenStore: tokenStore,
       deviceIdentity: _FakeDeviceIdentity(),
+      installationSecret: _FakeInstallationSecret(),
     ),
   );
   return dio;
@@ -84,6 +94,8 @@ void main() {
 
     expect(
         adapter.lastRequest?.headers['Authorization'], 'Bearer stored-token');
+    expect(adapter.lastRequest?.headers['X-Installation-Secret'],
+        _FakeInstallationSecret.secret);
     expect(tokenStore.clearCalls, 1);
     expect(tokenStore.token, isNull);
   });
@@ -124,6 +136,7 @@ void main() {
 
     expect(adapter.lastRequest?.headers['Authorization'], isNull);
     expect(adapter.lastRequest?.headers['X-Device-Id'], isNull);
+    expect(adapter.lastRequest?.headers['X-Installation-Secret'], isNull);
     expect(tokenStore.clearCalls, 0);
     expect(expired, isFalse);
   });

@@ -48,19 +48,19 @@ void main() {
       expect(destination.reason, 'email-unverified');
     });
 
-    test('shows onboarding on first launch', () {
+    test('first launch without a session opens login', () {
       final destination = _resolve();
 
       expect(destination, isA<StartupRoute>());
-      expect((destination as StartupRoute).location, AppRoutes.onboarding);
-      expect(destination.reason, 'first-launch');
+      expect((destination as StartupRoute).location, AppRoutes.login);
+      expect(destination.reason, 'no-session');
     });
 
     test('returning guests go to login', () {
       final destination = _resolve(onboardingComplete: true);
 
       expect((destination as StartupRoute).location, AppRoutes.login);
-      expect(destination.reason, 'returning-guest');
+      expect(destination.reason, 'no-session');
     });
 
     test('expired sessions return to login with an explicit reason', () {
@@ -76,17 +76,17 @@ void main() {
       expect(destination.location, contains('session=expired'));
     });
 
-    test('authenticated candidates follow their local candidate state', () {
+    test('authenticated candidates enter the server account-state gate', () {
       const session = SessionAuthenticated(_user);
       const cases = <VerificationStatus, String>{
-        VerificationStatus.unregistered: AppRoutes.candidateWelcome,
-        VerificationStatus.profileIncomplete: AppRoutes.candidateProfile,
-        VerificationStatus.notSubmitted: AppRoutes.verificationStatus,
-        VerificationStatus.uploading: AppRoutes.verificationStatus,
-        VerificationStatus.pending: AppRoutes.verificationStatus,
-        VerificationStatus.rejected: AppRoutes.verificationStatus,
-        VerificationStatus.blocked: AppRoutes.verificationStatus,
-        VerificationStatus.approved: AppRoutes.dentalDashboard,
+        VerificationStatus.unregistered: AppRoutes.home,
+        VerificationStatus.profileIncomplete: AppRoutes.home,
+        VerificationStatus.notSubmitted: AppRoutes.home,
+        VerificationStatus.uploading: AppRoutes.home,
+        VerificationStatus.pending: AppRoutes.home,
+        VerificationStatus.rejected: AppRoutes.home,
+        VerificationStatus.blocked: AppRoutes.home,
+        VerificationStatus.approved: AppRoutes.home,
       };
 
       for (final entry in cases.entries) {
@@ -103,7 +103,7 @@ void main() {
       }
     });
 
-    test('device restrictions override candidate state', () {
+    test('local device flags never replace the server account-state gate', () {
       for (final status in [
         DeviceStatus.mismatch,
         DeviceStatus.resetRequired,
@@ -116,8 +116,8 @@ void main() {
           ),
         );
 
-        expect((destination as StartupRoute).location, AppRoutes.deviceInfo);
-        expect(destination.reason, 'device-restriction');
+        expect((destination as StartupRoute).location, AppRoutes.home);
+        expect(destination.reason, 'account-state-check');
       }
     });
   });

@@ -163,17 +163,12 @@ class AccountSettingsScreen extends StatelessWidget {
           child: AppListTile(
               title: 'dental.profileCompletion'.tr(),
               leading: const Icon(Icons.badge_outlined),
-              onTap: () => context.pushNamed('candidateProfile'))),
+              onTap: () => context.pushNamed('editProfile'))),
       MedicalPanel(
           child: AppListTile(
               title: 'dental.deviceInfo'.tr(),
               leading: const Icon(Icons.phonelink_lock_outlined),
               onTap: () => context.pushNamed('deviceInfo'))),
-      MedicalPanel(
-          child: AppListTile(
-              title: 'wave.reminderPreferences'.tr(),
-              leading: const Icon(Icons.notifications_active_outlined),
-              onTap: () => context.pushNamed('notificationSettings'))),
       MedicalPanel(
           child: AppListTile(
               title: 'account.about'.tr(),

@@ -19,10 +19,6 @@ class ApiCandidateBackendRepository implements CandidateBackendRepository {
         await client.request('GET', ApiContract.profile, decode: apiData);
     final profileFailure = profile.getLeft().toNullable();
     if (profileFailure != null) return left(profileFailure);
-    final verification = await client.request('GET', ApiContract.verification,
-        decode: (body) => ApiVerificationDto.fromJson(apiData(body)));
-    final verificationFailure = verification.getLeft().toNullable();
-    if (verificationFailure != null) return left(verificationFailure);
     final allEntitlements = <ApiCourseEntitlementDto>[];
     var page = 1;
     while (true) {
@@ -43,8 +39,8 @@ class ApiCandidateBackendRepository implements CandidateBackendRepository {
       page++;
     }
     try {
-      return right(_snapshot(profile.getRight().toNullable()!,
-          verification.getRight().toNullable()!, allEntitlements));
+      return right(
+          _snapshot(profile.getRight().toNullable()!, allEntitlements));
     } catch (error, stack) {
       return left(Failure.fromException(error, stack));
     }
@@ -67,11 +63,16 @@ class ApiCandidateBackendRepository implements CandidateBackendRepository {
     return loadCandidate();
   }
 
-  CandidateBackendSnapshot _snapshot(Map<String, Object?> profile,
-      ApiVerificationDto verification, List<ApiCourseEntitlementDto> records) {
+  CandidateBackendSnapshot _snapshot(
+      Map<String, Object?> profile, List<ApiCourseEntitlementDto> records) {
     final name = profile['name'];
     final email = profile['email'];
-    if (name is! String || email is! String) {
+    final firstLogin = profile['is_newly_registered'];
+    final complete = profile['profile_complete'];
+    if (name is! String ||
+        email is! String ||
+        firstLogin is! bool ||
+        complete is! bool) {
       throw const ServerFailure('Invalid candidate profile response.');
     }
     final entitlements = <String, CourseEntitlement>{};
@@ -96,10 +97,11 @@ class ApiCandidateBackendRepository implements CandidateBackendRepository {
       phone: profile['phone'] is String ? profile['phone'] as String : '',
       education:
           profile['education'] is String ? profile['education'] as String : '',
-      verificationStatus: verification.status,
-      assignedLevel: verification.assignedLevel,
-      rejectionReason: verification.rejectionReason,
-      documentName: verification.documentName,
+      verificationStatus:
+          !firstLogin && complete ? 'approved' : 'profile_incomplete',
+      assignedLevel: profile['assigned_level'] is int
+          ? profile['assigned_level'] as int
+          : null,
       entitlements: entitlements,
     );
   }

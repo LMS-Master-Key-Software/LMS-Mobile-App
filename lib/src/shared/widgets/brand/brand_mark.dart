@@ -1,4 +1,5 @@
 import 'package:cources/src/config/app_brand.dart';
+import 'package:cources/src/theme/brand_colors.dart';
 import 'package:flutter/material.dart';
 
 /// Typographic brand mark used until an approved logo is supplied.
@@ -14,25 +15,24 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final radius = size * 0.29;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [colors.primary, colors.primaryContainer],
+          colors: [AppBrandColors.burgundy, AppBrandColors.burgundySoft],
         ),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.28),
+          color: AppBrandColors.gold.withValues(alpha: 0.55),
           width: size * 0.015,
         ),
         boxShadow: [
           BoxShadow(
-            color: colors.primary.withValues(alpha: 0.2),
+            color: AppBrandColors.burgundy.withValues(alpha: 0.32),
             blurRadius: size * 0.28,
             offset: Offset(0, size * 0.12),
           ),
@@ -57,7 +57,7 @@ class BrandMark extends StatelessWidget {
           Text(
             'MK',
             style: TextStyle(
-              color: Colors.white,
+              color: AppBrandColors.gold,
               fontSize: size * 0.38,
               fontWeight: FontWeight.w800,
               letterSpacing: -size * 0.025,
@@ -72,10 +72,10 @@ class BrandMark extends StatelessWidget {
                 width: size * 0.135,
                 height: size * 0.135,
                 decoration: BoxDecoration(
-                  color: colors.tertiary,
+                  color: AppBrandColors.gold,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.white,
+                    color: AppBrandColors.burgundyDeep,
                     width: size * 0.025,
                   ),
                 ),
@@ -141,7 +141,7 @@ class ToothGlyph extends StatelessWidget {
   const ToothGlyph({
     super.key,
     this.size = 32,
-    this.color = const Color(0xFF12304A),
+    this.color = AppBrandColors.burgundy,
     this.strokeWidth = 2,
     this.filled = false,
   });

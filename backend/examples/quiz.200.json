@@ -1,0 +1,23 @@
+{
+  "data": [
+    {
+      "id": "q1",
+      "prompt": "Which tooth surface faces the tongue?",
+      "options": [
+        { "id": "o1", "label": "Lingual" },
+        { "id": "o2", "label": "Buccal" },
+        { "id": "o3", "label": "Occlusal" }
+      ]
+    },
+    {
+      "id": "q2",
+      "prompt": "Which tissue covers the tooth root?",
+      "options": [
+        { "id": "o4", "label": "Enamel" },
+        { "id": "o5", "label": "Cementum" },
+        { "id": "o6", "label": "Dentine only" }
+      ]
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 15, "total": 2 }
+}

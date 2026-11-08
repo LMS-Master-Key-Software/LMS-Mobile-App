@@ -103,17 +103,18 @@ class NotificationSettingsScreen extends StatelessWidget {
               ),
             ),
           for (final entry in preferences.entries)
-            MedicalPanel(
-              child: AppSwitch(
-                key: Key('notification_${entry.key}'),
-                label: 'account.notification_${entry.key}'.tr(),
-                value: entry.value,
-                enabled: context.read<NotificationPreferencesCubit>().canEdit,
-                onChanged: (enabled) => context
-                    .read<NotificationPreferencesCubit>()
-                    .setEnabled(entry.key, enabled),
+            if (entry.key != 'verification' && entry.key != 'announcements')
+              MedicalPanel(
+                child: AppSwitch(
+                  key: Key('notification_${entry.key}'),
+                  label: 'account.notification_${entry.key}'.tr(),
+                  value: entry.value,
+                  enabled: context.read<NotificationPreferencesCubit>().canEdit,
+                  onChanged: (enabled) => context
+                      .read<NotificationPreferencesCubit>()
+                      .setEnabled(entry.key, enabled),
+                ),
               ),
-            ),
           AppButton(
             label: 'medical.notifications'.tr(),
             variant: ButtonVariant.outline,

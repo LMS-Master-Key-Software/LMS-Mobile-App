@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cources/src/imports/imports.dart';
 import 'package:cources/src/features/learning/presentation/widgets/medical_ui.dart';
 import '../../domain/dental_catalog.dart';
@@ -84,17 +86,36 @@ class _DentalQuizScreenState extends State<DentalQuizScreen> {
                   ),
               ],
             ),
-            MedicalPanel(child: MedicalHeading(questions[current].prompt)),
+            AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              switchInCurve: AppCurves.decelerate,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.03),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: MedicalPanel(
+                key: ValueKey('quiz-prompt-$current'),
+                child: MedicalHeading(questions[current].prompt),
+              ),
+            ),
             for (final (index, option) in questions[current].options.indexed)
-              MedicalPanel(
-                  child: AppListTile(
-                      title: option,
-                      leading: Icon(
-                          answers[current] == index
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
-                          color: context.colors.primary),
-                      onTap: () => setState(() => answers[current] = index))),
+              StaggeredEntrance(
+                key: ValueKey('quiz-$current-$index'),
+                index: index,
+                child: _AnswerOption(
+                  label: option,
+                  selected: answers[current] == index,
+                  onTap: () => setState(() => answers[current] = index),
+                ),
+              ),
             Row(children: [
               if (current > 0)
                 Expanded(
@@ -186,23 +207,17 @@ class DentalQuizResultScreen extends StatelessWidget {
         level: module.level,
         courseId: module.id,
         child: MedicalScreen(title: 'dental.results'.tr(), children: [
-          MedicalPanel(
-              child: Column(children: [
-            Icon(
-                score != null && score >= DentalQuestions.demoPassMark
-                    ? Icons.check_circle_outline
-                    : Icons.info_outline,
-                color: context.colors.primary,
-                size: AppSpacing.xxxl),
-            MedicalHeading(score == null
+          _QuizResultSummary(
+            passed: score != null && score >= DentalQuestions.demoPassMark,
+            scoreLabel: score == null
                 ? 'dental.noAttempts'.tr()
-                : '$score / ${questions.length}'),
-            Text(score == null
+                : '$score / ${questions.length}',
+            message: score == null
                 ? 'dental.noAttempts'.tr()
                 : score >= DentalQuestions.demoPassMark
                     ? 'dental.demoPass'.tr()
-                    : 'dental.demoFail'.tr()),
-          ])),
+                    : 'dental.demoFail'.tr(),
+          ),
           if (score != null) ...[
             MedicalHeading('dental.answerReview'.tr()),
             if (!canReview)
@@ -230,6 +245,199 @@ class DentalQuizResultScreen extends StatelessWidget {
                   pathParameters: {'module': moduleId, 'lecture': lectureId})),
         ]));
   }
+}
+
+class _AnswerOption extends StatelessWidget {
+  const _AnswerOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return PressableScale(
+      child: AnimatedContainer(
+        duration: reduceMotion ? Duration.zero : AppDurations.fast,
+        curve: AppCurves.smooth,
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.primaryContainer.withValues(alpha: 0.45)
+              : colors.surfaceContainerLowest,
+          borderRadius: AppBorders.card,
+          border: Border.all(
+            color: selected ? colors.primary : colors.outlineVariant,
+            width: selected ? 1.6 : 1,
+          ),
+          boxShadow: AppShadows.card,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: AppListTile(
+            title: label,
+            leading: Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: selected ? colors.primary : colors.outline,
+            ),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuizResultSummary extends StatefulWidget {
+  const _QuizResultSummary({
+    required this.passed,
+    required this.scoreLabel,
+    required this.message,
+  });
+
+  final bool passed;
+  final String scoreLabel;
+  final String message;
+
+  @override
+  State<_QuizResultSummary> createState() => _QuizResultSummaryState();
+}
+
+class _QuizResultSummaryState extends State<_QuizResultSummary>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 760),
+    );
+    if (widget.passed) _controller.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.passed &&
+        MediaQuery.disableAnimationsOf(context) &&
+        _controller.value == 0) {
+      _controller.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final appColors = context.appColors;
+    return MedicalPanel(
+      child: Column(
+        children: [
+          SizedBox(
+            width: 96,
+            height: 96,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final t = Curves.easeOutCubic.transform(_controller.value);
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (widget.passed)
+                      CustomPaint(
+                        size: const Size.square(96),
+                        painter: _ConfettiPainter(
+                          progress: _controller.value,
+                          gold: appColors.gold,
+                          burgundy: appColors.burgundy,
+                        ),
+                      ),
+                    Transform.scale(
+                      scale: 0.72 + t * 0.28,
+                      child: Opacity(opacity: t.clamp(0, 1), child: child),
+                    ),
+                  ],
+                );
+              },
+              child: Icon(
+                widget.passed
+                    ? Icons.check_rounded
+                    : Icons.info_outline_rounded,
+                color: widget.passed ? appColors.gold : colors.primary,
+                size: 56,
+              ),
+            ),
+          ),
+          SizedBox(height: AppSpacing.sm),
+          MedicalHeading(widget.scoreLabel),
+          Text(
+            widget.message,
+            textAlign: TextAlign.center,
+            style: widget.passed
+                ? TextStyle(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                  )
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConfettiPainter extends CustomPainter {
+  const _ConfettiPainter({
+    required this.progress,
+    required this.gold,
+    required this.burgundy,
+  });
+
+  final double progress;
+  final Color gold;
+  final Color burgundy;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress == 0 || progress >= 1) return;
+    final center = size.center(Offset.zero);
+    final paint = Paint()..strokeCap = StrokeCap.round;
+    const count = 14;
+    for (var i = 0; i < count; i++) {
+      final angle = (math.pi * 2 / count) * i - math.pi / 2;
+      final distance = 16 + 36 * Curves.easeOutCubic.transform(progress);
+      final start = center + Offset(math.cos(angle) * 24, math.sin(angle) * 24);
+      final end = center +
+          Offset(math.cos(angle) * distance, math.sin(angle) * distance);
+      paint
+        ..color = (i.isEven ? gold : burgundy).withValues(
+          alpha: (1 - progress).clamp(0, 1) * 0.85,
+        )
+        ..strokeWidth = 2.2;
+      canvas.drawLine(start, end, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ConfettiPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
 
 class _RemoteDentalQuiz extends StatefulWidget {
@@ -269,7 +477,7 @@ class _RemoteDentalQuizState extends State<_RemoteDentalQuiz> {
         null ||
         RequestInitial() ||
         RequestLoading() =>
-          const Center(child: CircularProgressIndicator()),
+          const MedicalListSkeleton(items: 4),
         RequestFailure(:final failure) => _RemoteQuizFailure(
             failure: failure,
             retry: () => context
@@ -297,20 +505,48 @@ class _RemoteDentalQuizState extends State<_RemoteDentalQuiz> {
       Text('dental.serverQuizNotice'.tr()),
       Text('${current + 1} / ${questions.length}',
           style: context.textTheme.titleMedium),
-      MedicalPanel(child: MedicalHeading(question.prompt)),
-      for (final option in question.options)
-        MedicalPanel(
-            child: AppListTile(
-          title: option.label,
-          leading: Icon(
-              answers[question.id] == option.id
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              color: context.colors.primary),
-          onTap: option.id == null
-              ? null
-              : () => setState(() => answers[question.id] = option.id!),
-        )),
+      AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        switchInCurve: AppCurves.decelerate,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.03),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: MedicalPanel(
+          key: ValueKey('remote-quiz-prompt-$current'),
+          child: MedicalHeading(question.prompt),
+        ),
+      ),
+      for (final (index, option) in question.options.indexed)
+        StaggeredEntrance(
+          key: ValueKey('remote-quiz-$current-${option.id}'),
+          index: index,
+          child: PressableScale(
+            child: MedicalPanel(
+                child: AppListTile(
+              title: option.label,
+              leading: Icon(
+                  answers[question.id] == option.id
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: context.colors.primary),
+              onTap: option.id == null
+                  ? null
+                  : () {
+                      HapticFeedback.selectionClick();
+                      setState(() => answers[question.id] = option.id!);
+                    },
+            )),
+          ),
+        ),
       if (question.options.any((option) => option.id == null))
         MedicalPanel(child: Text('dental.quizOptionIdsMissing'.tr())),
       Row(children: [
@@ -393,7 +629,7 @@ class _RemoteDentalQuizResult extends StatelessWidget {
             title: 'dental.noAttempts'.tr(),
             message: 'dental.resultUnavailable'.tr(),
           ),
-        RequestLoading() => const Center(child: CircularProgressIndicator()),
+        RequestLoading() => const MedicalListSkeleton(items: 2),
         RequestFailure(:final failure) => _RemoteQuizFailure(
             failure: failure,
             retry: () =>

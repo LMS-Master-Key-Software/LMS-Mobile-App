@@ -6,7 +6,6 @@ void main() {
     for (final path in [
       '/course/demo',
       '/course/demo/checkout',
-      '/my-learning',
       '/certificates',
       '/study/questions',
       '/student/exams',
@@ -25,6 +24,7 @@ void main() {
     for (final path in [
       '/',
       '/login',
+      '/my-learning',
       '/dental/my-level',
       '/dental/module/foundations',
       '/notifications',

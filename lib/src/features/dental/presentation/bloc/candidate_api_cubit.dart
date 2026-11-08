@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:dio/dio.dart';
 
+import '../../domain/lecture_video.dart';
 import '../../../../services/api/api_dto.dart';
 import '../../../../services/api/candidate_api_gateway.dart';
 import '../../../../utils/async_state.dart';
@@ -23,8 +24,6 @@ class CandidateApiState {
     this.discussions = const {},
     this.notifications = const RequestInitial<ApiPage<ApiNotificationDto>>(),
     this.notificationDetails = const {},
-    this.announcements = const RequestInitial<ApiPage<ApiAnnouncementDto>>(),
-    this.announcementDetails = const {},
     this.device = const RequestInitial<ApiDeviceDto>(),
     this.appVersion = const RequestInitial<Map<String, Object?>>(),
   });
@@ -35,15 +34,13 @@ class CandidateApiState {
   final Map<String, RequestState<ApiCourseProgressDto>> courseProgress;
   final Map<String, RequestState<ApiPage<ApiLectureDto>>> lectures;
   final Map<String, RequestState<ApiLectureDto>> lectureDetails;
-  final Map<String, RequestState<ApiPlaybackDto>> playback;
+  final Map<String, RequestState<LecturePlaybackAuthorization>> playback;
   final Map<String, RequestState<ApiLectureProgressDto>> progress;
   final Map<String, RequestState<ApiPage<ApiQuizQuestionDto>>> quizzes;
   final Map<String, RequestState<ApiQuizResultDto>> quizResults;
   final Map<String, RequestState<ApiPage<ApiDiscussionPostDto>>> discussions;
   final RequestState<ApiPage<ApiNotificationDto>> notifications;
   final Map<String, RequestState<ApiNotificationDto>> notificationDetails;
-  final RequestState<ApiPage<ApiAnnouncementDto>> announcements;
-  final Map<String, RequestState<ApiAnnouncementDto>> announcementDetails;
   final RequestState<ApiDeviceDto> device;
   final RequestState<Map<String, Object?>> appVersion;
 
@@ -54,15 +51,13 @@ class CandidateApiState {
     Map<String, RequestState<ApiCourseProgressDto>>? courseProgress,
     Map<String, RequestState<ApiPage<ApiLectureDto>>>? lectures,
     Map<String, RequestState<ApiLectureDto>>? lectureDetails,
-    Map<String, RequestState<ApiPlaybackDto>>? playback,
+    Map<String, RequestState<LecturePlaybackAuthorization>>? playback,
     Map<String, RequestState<ApiLectureProgressDto>>? progress,
     Map<String, RequestState<ApiPage<ApiQuizQuestionDto>>>? quizzes,
     Map<String, RequestState<ApiQuizResultDto>>? quizResults,
     Map<String, RequestState<ApiPage<ApiDiscussionPostDto>>>? discussions,
     RequestState<ApiPage<ApiNotificationDto>>? notifications,
     Map<String, RequestState<ApiNotificationDto>>? notificationDetails,
-    RequestState<ApiPage<ApiAnnouncementDto>>? announcements,
-    Map<String, RequestState<ApiAnnouncementDto>>? announcementDetails,
     RequestState<ApiDeviceDto>? device,
     RequestState<Map<String, Object?>>? appVersion,
   }) =>
@@ -80,8 +75,6 @@ class CandidateApiState {
         discussions: discussions ?? this.discussions,
         notifications: notifications ?? this.notifications,
         notificationDetails: notificationDetails ?? this.notificationDetails,
-        announcements: announcements ?? this.announcements,
-        announcementDetails: announcementDetails ?? this.announcementDetails,
         device: device ?? this.device,
         appVersion: appVersion ?? this.appVersion,
       );
@@ -102,9 +95,9 @@ class CandidateApiCubit extends Cubit<CandidateApiState> {
 
   void clearPlaybackAuthorization(String courseId, String lectureId) {
     if (isClosed) return;
-    final playback =
-        Map<String, RequestState<ApiPlaybackDto>>.of(state.playback)
-          ..remove(_lectureKey(courseId, lectureId));
+    final playback = Map<String, RequestState<LecturePlaybackAuthorization>>.of(
+      state.playback,
+    )..remove(_lectureKey(courseId, lectureId));
     emit(state.copyWith(playback: playback));
   }
 
@@ -344,6 +337,29 @@ class CandidateApiCubit extends Cubit<CandidateApiState> {
     ));
   }
 
+  Future<void> loadMoreNotifications() async {
+    final current = state.notifications;
+    if (current is! RequestSuccess<ApiPage<ApiNotificationDto>>) return;
+    final page = current.data;
+    if (page.currentPage >= page.lastPage) return;
+    final generation = _generation;
+    final result = await gateway.notifications(page: page.currentPage + 1);
+    if (isClosed || generation != _generation) return;
+    result.fold(
+      (failure) => emit(state.copyWith(
+        notifications: RequestFailure<ApiPage<ApiNotificationDto>>(failure),
+      )),
+      (next) => emit(state.copyWith(
+        notifications: RequestSuccess(ApiPage<ApiNotificationDto>(
+          items: [...page.items, ...next.items],
+          currentPage: next.currentPage,
+          lastPage: next.lastPage,
+          total: next.total,
+        )),
+      )),
+    );
+  }
+
   Future<void> loadNotification(String id) async {
     final generation = _generation;
     emit(state.copyWith(notificationDetails: {
@@ -372,30 +388,6 @@ class CandidateApiCubit extends Cubit<CandidateApiState> {
     }
     await loadNotifications();
     await loadNotification(id);
-  }
-
-  Future<void> loadAnnouncements({int page = 1}) async {
-    final generation = _generation;
-    emit(state.copyWith(announcements: const RequestLoading()));
-    final result = await gateway.announcementFeed(page: page);
-    if (isClosed || generation != _generation) return;
-    emit(state.copyWith(
-      announcements: result.fold(RequestFailure.new, RequestSuccess.new),
-    ));
-  }
-
-  Future<void> loadAnnouncement(String id) async {
-    final generation = _generation;
-    emit(state.copyWith(announcementDetails: {
-      ...state.announcementDetails,
-      id: const RequestLoading(),
-    }));
-    final result = await gateway.feedAnnouncement(id);
-    if (isClosed || generation != _generation) return;
-    emit(state.copyWith(announcementDetails: {
-      ...state.announcementDetails,
-      id: result.fold(RequestFailure.new, RequestSuccess.new),
-    }));
   }
 
   Future<void> loadDevice() async {

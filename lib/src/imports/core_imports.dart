@@ -18,7 +18,6 @@ export '../services/services.dart';
 export '../shared/shared.dart';
 
 export '../features/auth/presentation/screens/login_screen.dart';
-export '../features/auth/presentation/screens/signup_screen.dart';
 export '../features/auth/presentation/screens/forgot_password_screen.dart';
 export '../features/auth/presentation/screens/verify_email_screen.dart';
 export '../features/auth/presentation/screens/reset_password_screen.dart';

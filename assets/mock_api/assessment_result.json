@@ -1,0 +1,29 @@
+{
+  "data": {
+    "attempt_id": "att_01JBXC",
+    "score": 2,
+    "total": 2,
+    "passed": true,
+    "pass_score": 70,
+    "submitted_at": "2026-11-06T09:15:00Z",
+    "certificate_id": "cert_lvl_1",
+    "answers": [
+      {
+        "question_id": "q1",
+        "prompt": "Which tooth surface faces the tongue?",
+        "selected_option_id": "q1_a",
+        "correct_option_id": "q1_a",
+        "correct": true,
+        "explanation": "The lingual surface faces the tongue."
+      },
+      {
+        "question_id": "q2",
+        "prompt": "Which tissue covers the tooth root?",
+        "selected_option_id": "q2_b",
+        "correct_option_id": "q2_b",
+        "correct": true,
+        "explanation": "Cementum covers the root surface."
+      }
+    ]
+  }
+}

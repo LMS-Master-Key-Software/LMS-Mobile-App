@@ -23,103 +23,52 @@ class NotificationsScreen extends StatelessWidget {
     }
     final candidate = context.watch<CandidateCubit>().state;
     final preferences = context.watch<NotificationPreferencesCubit>().state;
-    final hasCandidateItems =
-        candidate.status != VerificationStatus.unregistered &&
-            ((preferences['verification'] ?? true) ||
-                (preferences['lectures'] ?? true));
+    final hasCandidateItems = preferences['lectures'] ?? true;
     final hasCourseItems =
         candidate.entitlements.isNotEmpty && (preferences['lectures'] ?? true);
-    final hasGeneralItems = preferences['announcements'] ?? true;
     return MedicalScreen(title: 'medical.notifications'.tr(), children: [
-      MedicalPanel(
-          child: AppListTile(
-              title: 'account.notification_settings'.tr(),
-              leading: const Icon(Icons.tune_outlined),
-              onTap: () => context.pushNamed('notificationSettings'))),
+      PressableScale(
+          child: MedicalPanel(
+              child: AppListTile(
+                  title: 'account.notification_settings'.tr(),
+                  leading: const Icon(Icons.tune_outlined),
+                  onTap: () => context.pushNamed('notificationSettings')))),
       Text('mvp.demo_notifications'.tr(), style: context.textTheme.bodySmall),
-      if (candidate.status != VerificationStatus.unregistered &&
-          (preferences['verification'] ?? true)) ...[
-        MedicalPanel(
-            child: AppListTile(
-                title: candidate.status == VerificationStatus.approved
-                    ? 'dental.approved'.tr()
-                    : candidate.status == VerificationStatus.rejected
-                        ? 'dental.rejected'.tr()
-                        : 'dental.pending'.tr(),
-                subtitle: candidate.readNotifications.contains('verification')
-                    ? 'dental.read'.tr()
-                    : 'dental.unread'.tr(),
-                leading: const Icon(Icons.verified_user_outlined),
-                onTap: () {
-                  context
-                      .read<CandidateCubit>()
-                      .markNotificationRead('verification');
-                  context.pushNamed('notificationDetail',
-                      pathParameters: {'id': 'verification'});
-                })),
-      ],
-      if (candidate.status != VerificationStatus.unregistered &&
-          (preferences['lectures'] ?? true)) ...[
-        MedicalPanel(
-            child: AppListTile(
-                title: 'dental.newLecture'.tr(),
-                subtitle: candidate.readNotifications.contains('lecture')
-                    ? 'dental.read'.tr()
-                    : 'dental.unread'.tr(),
-                leading: const Icon(Icons.play_circle_outline),
-                onTap: () {
-                  context
-                      .read<CandidateCubit>()
-                      .markNotificationRead('lecture');
-                  context.pushNamed('notificationDetail',
-                      pathParameters: {'id': 'lecture'});
-                })),
+      if (preferences['lectures'] ?? true) ...[
+        PressableScale(
+            child: MedicalPanel(
+                child: AppListTile(
+                    title: 'dental.newLecture'.tr(),
+                    subtitle: candidate.readNotifications.contains('lecture')
+                        ? 'dental.read'.tr()
+                        : 'dental.unread'.tr(),
+                    leading: const Icon(Icons.play_circle_outline),
+                    onTap: () {
+                      context
+                          .read<CandidateCubit>()
+                          .markNotificationRead('lecture');
+                      context.pushNamed('notificationDetail',
+                          pathParameters: {'id': 'lecture'});
+                    }))),
       ],
       if (preferences['lectures'] ?? true)
         for (final entry in candidate.entitlements.entries)
           if (DentalCatalog.module(entry.key) case final module?)
-            MedicalPanel(
-                child: AppListTile(
-                    title: module.title,
-                    subtitle:
-                        '${_entitlementLabel(entry.value.effectiveStatus(DateTime.now())).tr()} · ${(candidate.readNotifications.contains('course_${entry.key}') ? 'dental.read' : 'dental.unread').tr()}',
-                    leading: const Icon(Icons.library_books_outlined),
-                    onTap: () {
-                      context
-                          .read<CandidateCubit>()
-                          .markNotificationRead('course_${entry.key}');
-                      context.pushNamed('notificationDetail',
-                          pathParameters: {'id': 'course_${entry.key}'});
-                    })),
-      if (preferences['announcements'] ?? true)
-        MedicalPanel(
-            child: AppListTile(
-                title: 'medical.notification_title'.tr(),
-                subtitle: candidate.readNotifications.contains('welcome')
-                    ? 'dental.read'.tr()
-                    : 'dental.unread'.tr(),
-                leading: const Icon(Icons.menu_book_outlined),
-                onTap: () {
-                  context
-                      .read<CandidateCubit>()
-                      .markNotificationRead('welcome');
-                  context.pushNamed('notificationDetail',
-                      pathParameters: {'id': 'welcome'});
-                })),
-      if (preferences['announcements'] ?? true)
-        MedicalPanel(
-            child: AppListTile(
-                title: 'mvp.study_tip'.tr(),
-                subtitle: candidate.readNotifications.contains('tip')
-                    ? 'dental.read'.tr()
-                    : 'dental.unread'.tr(),
-                leading: const Icon(Icons.lightbulb_outline),
-                onTap: () {
-                  context.read<CandidateCubit>().markNotificationRead('tip');
-                  context.pushNamed('notificationDetail',
-                      pathParameters: {'id': 'tip'});
-                })),
-      if (!hasCandidateItems && !hasCourseItems && !hasGeneralItems)
+            PressableScale(
+                child: MedicalPanel(
+                    child: AppListTile(
+                        title: module.title,
+                        subtitle:
+                            '${_entitlementLabel(entry.value.effectiveStatus(DateTime.now())).tr()} · ${(candidate.readNotifications.contains('course_${entry.key}') ? 'dental.read' : 'dental.unread').tr()}',
+                        leading: const Icon(Icons.library_books_outlined),
+                        onTap: () {
+                          context
+                              .read<CandidateCubit>()
+                              .markNotificationRead('course_${entry.key}');
+                          context.pushNamed('notificationDetail',
+                              pathParameters: {'id': 'course_${entry.key}'});
+                        }))),
+      if (!hasCandidateItems && !hasCourseItems)
         MedicalEmpty(
             icon: Icons.notifications_none_outlined,
             title: 'medical.notifications'.tr(),
@@ -165,25 +114,18 @@ class NotificationDetailScreen extends StatelessWidget {
                 .pushNamed('dentalModule', pathParameters: {'id': courseId})),
       ]);
     }
-    if (id == 'verification' || id == 'lecture') {
+    if (id == 'lecture') {
       return MedicalScreen(title: 'medical.notifications'.tr(), children: [
         MedicalPanel(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          MedicalHeading(id == 'verification'
-              ? 'dental.verificationStatus'.tr()
-              : 'dental.newLecture'.tr()),
+          MedicalHeading('dental.newLecture'.tr()),
           SizedBox(height: AppSpacing.md),
-          Text(id == 'verification'
-              ? 'dental.notificationVerificationBody'.tr()
-              : 'dental.notificationLectureBody'.tr()),
+          Text('dental.notificationLectureBody'.tr()),
         ])),
         AppButton(
-            label: id == 'verification'
-                ? 'dental.verificationStatus'.tr()
-                : 'dental.myLevel'.tr(),
-            onPressed: () => context.pushNamed(
-                id == 'verification' ? 'verificationStatus' : 'myLevel')),
+            label: 'dental.myLevel'.tr(),
+            onPressed: () => context.pushNamed('myLevel')),
       ]);
     }
     return MedicalScreen(title: 'medical.notifications'.tr(), children: [
@@ -213,6 +155,7 @@ class _RemoteNotifications extends StatefulWidget {
 }
 
 class _RemoteNotificationsState extends State<_RemoteNotifications> {
+  bool _unreadOnly = false;
   @override
   void initState() {
     super.initState();
@@ -224,42 +167,87 @@ class _RemoteNotificationsState extends State<_RemoteNotifications> {
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CandidateApiCubit>().state.notifications;
-    return MedicalScreen(title: 'medical.notifications'.tr(), children: [
-      MedicalPanel(
-          child: AppListTile(
-              title: 'account.notification_settings'.tr(),
-              leading: const Icon(Icons.tune_outlined),
-              onTap: () => context.pushNamed('notificationSettings'))),
-      switch (request) {
-        RequestInitial() ||
-        RequestLoading() =>
-          const Center(child: CircularProgressIndicator()),
-        RequestFailure(:final failure) => _NotificationFailure(
-            failure: failure,
-            retry: () => context.read<CandidateApiCubit>().loadNotifications(),
+    return MedicalScreen(
+        title: 'medical.notifications'.tr(),
+        onRefresh: () => context.read<CandidateApiCubit>().loadNotifications(),
+        children: [
+          PressableScale(
+              child: MedicalPanel(
+                  child: AppListTile(
+                      title: 'account.notification_settings'.tr(),
+                      leading: const Icon(Icons.tune_outlined),
+                      onTap: () => context.pushNamed('notificationSettings')))),
+          AppSegmentedControl<bool>(
+            segments: [
+              AppSegment(value: false, label: 'notifications.all'.tr()),
+              AppSegment(value: true, label: 'notifications.unread'.tr()),
+            ],
+            value: _unreadOnly,
+            onChanged: (value) => setState(() => _unreadOnly = value),
           ),
-        RequestSuccess(:final data) => data.items.isEmpty
-            ? MedicalEmpty(
-                icon: Icons.notifications_none_outlined,
-                title: 'medical.notifications'.tr(),
-                message: 'account.no_notifications'.tr())
-            : Column(children: [
-                for (final notification in data.items)
-                  MedicalPanel(
-                      child: AppListTile(
-                    title: notification.title,
-                    subtitle: notification.read
-                        ? 'dental.read'.tr()
-                        : 'dental.unread'.tr(),
-                    leading: Icon(notification.read
-                        ? Icons.notifications_outlined
-                        : Icons.notifications_active_outlined),
-                    onTap: () => context.pushNamed('notificationDetail',
-                        pathParameters: {'id': notification.id}),
-                  )),
-              ]),
-      },
-    ]);
+          switch (request) {
+            RequestInitial() ||
+            RequestLoading() =>
+              const MedicalListSkeleton(items: 4),
+            RequestFailure(:final failure) => _NotificationFailure(
+                failure: failure,
+                retry: () =>
+                    context.read<CandidateApiCubit>().loadNotifications(),
+              ),
+            RequestSuccess(:final data) => data.items
+                    .where((item) => !_unreadOnly || !item.read)
+                    .isEmpty
+                ? MedicalEmpty(
+                    icon: Icons.notifications_none_outlined,
+                    title: 'medical.notifications'.tr(),
+                    message: 'account.no_notifications'.tr())
+                : Column(children: [
+                    for (final (index, notification) in data.items
+                        .where((item) => !_unreadOnly || !item.read)
+                        .indexed)
+                      StaggeredEntrance(
+                          index: index,
+                          child: PressableScale(
+                              child: MedicalPanel(
+                                  child: AppListTile(
+                            title: notification.title,
+                            subtitle: [
+                              notification.body,
+                              if (notification.createdAt != null)
+                                MaterialLocalizations.of(context)
+                                    .formatMediumDate(
+                                        notification.createdAt!.toLocal()),
+                              if (notification.read)
+                                'dental.read'.tr()
+                              else
+                                'dental.unread'.tr(),
+                            ].join(' · '),
+                            leading: Icon(
+                                switch (notification.category) {
+                                  'exam' => Icons.quiz_outlined,
+                                  'certificate' =>
+                                    Icons.workspace_premium_outlined,
+                                  'account' => Icons.manage_accounts_outlined,
+                                  _ => notification.read
+                                      ? Icons.notifications_outlined
+                                      : Icons.notifications_active_outlined,
+                                },
+                                color: notification.read
+                                    ? context.colors.onSurfaceVariant
+                                    : context.colors.primary),
+                            onTap: () => context.pushNamed('notificationDetail',
+                                pathParameters: {'id': notification.id}),
+                          )))),
+                    if (data.currentPage < data.lastPage)
+                      AppButton(
+                        label: 'notifications.more'.tr(),
+                        onPressed: () => context
+                            .read<CandidateApiCubit>()
+                            .loadMoreNotifications(),
+                      ),
+                  ]),
+          },
+        ]);
   }
 }
 
@@ -300,7 +288,7 @@ class _RemoteNotificationDetailState extends State<_RemoteNotificationDetail> {
         null ||
         RequestInitial() ||
         RequestLoading() =>
-          const Center(child: CircularProgressIndicator()),
+          const MedicalListSkeleton(items: 3),
         RequestFailure(:final failure) =>
           _NotificationFailure(failure: failure, retry: _load),
         RequestSuccess(:final data) => MedicalPanel(

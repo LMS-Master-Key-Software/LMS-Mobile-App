@@ -59,6 +59,18 @@ void main() {
       );
     });
 
+    test('maps the backend initial-password code to a typed failure', () {
+      final failure = Failure.fromException(
+        _responseError(403, {
+          'message': 'Change the initial password before continuing.',
+          'error': {'code': 'PASSWORD_CHANGE_REQUIRED'},
+        }),
+      );
+
+      expect(failure, isA<PasswordChangeRequiredFailure>());
+      expect(failure.message, contains('initial password'));
+    });
+
     test('maps timeouts and dropped connections to safe failures', () {
       final options = RequestOptions(path: '/auth/me');
       final timeout = Failure.fromException(

@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "id": "att_anatomy_notes",
+      "title": "Oral anatomy — lecture notes",
+      "mime_type": "application/pdf",
+      "size_bytes": 184320,
+      "page_count": 6,
+      "downloadable": false
+    },
+    {
+      "id": "att_anatomy_atlas",
+      "title": "Landmark atlas (reference)",
+      "mime_type": "application/pdf",
+      "size_bytes": 512000,
+      "page_count": 18,
+      "downloadable": false
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 2 }
+}

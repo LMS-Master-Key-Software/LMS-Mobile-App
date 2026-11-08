@@ -99,108 +99,96 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'medical.welcome_back'.tr(),
-                  style: context.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
-                    letterSpacing: -0.6,
+                StaggeredEntrance(
+                  index: 0,
+                  child: Text(
+                    'medical.welcome_back'.tr(),
+                    style: context.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                      letterSpacing: -0.6,
+                    ),
                   ),
                 ),
                 SizedBox(height: AppSpacing.sm),
-                Text(
-                  'medical.login_subtitle'.tr(),
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    height: 1.45,
+                StaggeredEntrance(
+                  index: 1,
+                  child: Text(
+                    'medical.login_subtitle'.tr(),
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      height: 1.45,
+                    ),
                   ),
                 ),
                 SizedBox(height: AppSpacing.lg),
                 AuthErrorBanner(message: bannerMessage),
-                Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppTextField(
-                        controller: _emailController,
-                        label: 'auth.email'.tr(),
-                        enabled: !loading,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        prefixIcon: const Icon(Icons.email_outlined),
-                        validator: AuthValidators.email,
-                      ),
-                      SizedBox(height: AppSpacing.ms),
-                      AppTextField(
-                        controller: _passwordController,
-                        label: 'auth.password'.tr(),
-                        enabled: !loading,
-                        obscureText: _obscurePassword,
-                        textInputAction: TextInputAction.done,
-                        prefixIcon: const Icon(Icons.lock_outline_rounded),
-                        onFieldSubmitted: (_) {
-                          if (!loading) _submit();
-                        },
-                        suffixIcon: IconButton(
-                          tooltip: 'medical.toggle_password'.tr(),
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
+                StaggeredEntrance(
+                    index: 2,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppTextField(
+                            controller: _emailController,
+                            label: 'auth.email'.tr(),
+                            enabled: !loading,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            prefixIcon: const Icon(Icons.email_outlined),
+                            validator: AuthValidators.email,
                           ),
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
+                          SizedBox(height: AppSpacing.ms),
+                          AppTextField(
+                            controller: _passwordController,
+                            label: 'auth.password'.tr(),
+                            enabled: !loading,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
+                            onFieldSubmitted: (_) {
+                              if (!loading) _submit();
+                            },
+                            suffixIcon: IconButton(
+                              tooltip: 'medical.toggle_password'.tr(),
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                            ),
+                            validator: AuthValidators.loginPassword,
                           ),
-                        ),
-                        validator: AuthValidators.loginPassword,
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    )),
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: loading
-                        ? null
-                        : () =>
-                            context.push(_withFrom(AppRoutes.forgotPassword)),
-                    child: Text('auth.forgot_password'.tr()),
+                  child: StaggeredEntrance(
+                    index: 3,
+                    child: TextButton(
+                      onPressed: loading
+                          ? null
+                          : () =>
+                              context.push(_withFrom(AppRoutes.forgotPassword)),
+                      child: Text('auth.forgot_password'.tr()),
+                    ),
                   ),
                 ),
                 SizedBox(height: AppSpacing.sm),
-                AppButton(
-                  key: const Key('login-submit'),
-                  label: 'auth.sign_in'.tr(),
-                  onPressed: loading ? null : _submit,
-                  isLoading: loading,
-                  height: ButtonSize.large,
-                  isFullWidth: true,
-                ),
-                SizedBox(height: AppSpacing.md),
-                TextButton(
-                  onPressed: loading
-                      ? null
-                      : () => context.push(_withFrom(AppRoutes.signup)),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'auth.dont_have_account'.tr(),
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                        TextSpan(
-                          text: 'auth.sign_up'.tr(),
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: cs.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    textAlign: TextAlign.center,
+                StaggeredEntrance(
+                  index: 4,
+                  child: AppButton(
+                    key: const Key('login-submit'),
+                    label: 'auth.sign_in'.tr(),
+                    onPressed: loading ? null : _submit,
+                    isLoading: loading,
+                    height: ButtonSize.large,
+                    isFullWidth: true,
                   ),
                 ),
               ],

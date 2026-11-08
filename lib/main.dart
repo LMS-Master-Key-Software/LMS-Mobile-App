@@ -5,6 +5,7 @@ import 'firebase_options.dart';
 import 'src/imports/core_imports.dart';
 import 'src/imports/packages_imports.dart';
 import 'src/app.dart';
+import 'src/features/dental/presentation/widgets/lecture_player_presentation.dart';
 
 Future<void> main() async {
   await runZonedGuarded(_bootstrap, (error, stackTrace) {
@@ -20,6 +21,12 @@ Future<void> main() async {
 Future<void> _bootstrap() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+
+  // The application is portrait-only; the lecture player lifts this while it
+  // is mounted so the video can follow the device orientation.
+  await SystemChrome.setPreferredOrientations(
+    LecturePlayerPresentation.appDefault,
+  );
 
   FlutterError.onError = (details) {
     AppLogger.error(
@@ -69,6 +76,21 @@ Future<void> _bootstrap() async {
     'Application configuration initialized',
     category: LogCategory.backend,
   );
+
+  try {
+    await InstallationSecretService.instance.getSecret();
+    AppLogger.success(
+      'Installation secret ready',
+      category: LogCategory.app,
+    );
+  } catch (error, stackTrace) {
+    AppLogger.error(
+      'Installation secret initialization failed',
+      error: error,
+      stackTrace: stackTrace,
+      category: LogCategory.app,
+    );
+  }
 
   runApp(
     const LocalizationWrapper(

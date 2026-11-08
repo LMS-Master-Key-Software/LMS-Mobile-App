@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Predefined box shadows aligned with Material 3 elevation tiers.
+/// Predefined box shadows aligned with the Master Key Academy brand.
 ///
 /// Usage:
 /// ```dart
@@ -17,57 +17,71 @@ abstract final class AppShadows {
   static const List<BoxShadow> none = [];
 
   /// Minimal shadow — barely lifted surfaces (elevation 1).
-  /// Use for: toggle surfaces, filled cards on white background.
   static const List<BoxShadow> subtle = [
     BoxShadow(
-      color: Color(0x0D000000), // 5% black
+      color: Color(0x0F450E20),
       blurRadius: 2,
       offset: Offset(0, 1),
     ),
   ];
 
   /// Card shadow — clearly elevated content (elevation 2–3).
-  /// Use for: cards, list items that are tappable, floating elements.
   static const List<BoxShadow> card = [
     BoxShadow(
-      color: Color(0x14000000), // 8% black
-      blurRadius: 8,
-      offset: Offset(0, 2),
+      color: Color(0x14450E20),
+      blurRadius: 12,
+      offset: Offset(0, 4),
     ),
     BoxShadow(
-      color: Color(0x0A000000), // 4% black
+      color: Color(0x0A450E20),
       blurRadius: 2,
       offset: Offset(0, 1),
     ),
   ];
 
   /// Elevated shadow — significantly raised surface (elevation 6–8).
-  /// Use for: FABs, dropdown menus, tooltips.
   static const List<BoxShadow> elevated = [
     BoxShadow(
-      color: Color(0x1F000000), // 12% black
-      blurRadius: 16,
-      offset: Offset(0, 6),
+      color: Color(0x1F450E20),
+      blurRadius: 20,
+      offset: Offset(0, 8),
     ),
     BoxShadow(
-      color: Color(0x0F000000), // 6% black
+      color: Color(0x0F450E20),
       blurRadius: 4,
       offset: Offset(0, 2),
     ),
   ];
 
   /// Modal shadow — overlay surfaces, dialogs, bottom sheets (elevation 12+).
-  /// Use for: dialogs, modals, side sheets.
   static const List<BoxShadow> modal = [
     BoxShadow(
-      color: Color(0x29000000), // 16% black
-      blurRadius: 32,
-      offset: Offset(0, 12),
+      color: Color(0x29450E20),
+      blurRadius: 36,
+      offset: Offset(0, 14),
     ),
     BoxShadow(
-      color: Color(0x14000000), // 8% black
+      color: Color(0x14450E20),
       blurRadius: 8,
       offset: Offset(0, 4),
+    ),
+  ];
+
+  /// Gold glow used sparingly for premium emphasis.
+  static const List<BoxShadow> goldGlow = [
+    BoxShadow(
+      color: Color(0x33F0CA68),
+      blurRadius: 24,
+      offset: Offset(0, 8),
+    ),
+  ];
+
+  /// Brand accent shadow for primary actions.
+  static const List<BoxShadow> burgundyGlow = [
+    BoxShadow(
+      color: Color(0x33450E20),
+      blurRadius: 20,
+      offset: Offset(0, 8),
     ),
   ];
 }

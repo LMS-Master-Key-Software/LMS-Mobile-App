@@ -1,0 +1,14 @@
+{
+  "data": {
+    "token": "3|xYKq7vN2mPd0Lr8wQsT5bHjF1cZaEoUi9gRkMvXy",
+    "token_type": "Bearer",
+    "password_change_required": true,
+    "user": {
+      "id": "42",
+      "name": "Candidate Name",
+      "email": "candidate@example.com",
+      "status": "pending",
+      "password_changed_at": null
+    }
+  }
+}

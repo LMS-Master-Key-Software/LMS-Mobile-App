@@ -1,6 +1,7 @@
 export 'auth_service.dart';
 export 'auth_token_store.dart';
 export 'device_identity_service.dart';
+export 'installation_secret_service.dart';
 export 'internet_connection_service.dart';
 export 'dio_service.dart';
 export 'storage_service.dart';

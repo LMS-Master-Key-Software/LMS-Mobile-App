@@ -5,7 +5,6 @@ import 'package:cources/src/features/auth/domain/repositories/auth_repository.da
 
 enum AuthOperation {
   login,
-  signup,
   forgotPassword,
   resendVerification,
   verifyEmail,
@@ -25,18 +24,6 @@ final class AuthFeedbackCleared extends AuthEvent {
 final class LoginRequested extends AuthEvent {
   const LoginRequested({required this.email, required this.password});
 
-  final String email;
-  final String password;
-}
-
-final class SignUpRequested extends AuthEvent {
-  const SignUpRequested({
-    required this.name,
-    required this.email,
-    required this.password,
-  });
-
-  final String name;
   final String email;
   final String password;
 }
@@ -159,7 +146,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       if (!state.isLoading) emit(const AuthInitial());
     });
     on<LoginRequested>(_onLoginRequested);
-    on<SignUpRequested>(_onSignUpRequested);
     on<ForgotPasswordRequested>(_onForgotPasswordRequested);
     on<ResendVerificationRequested>(_onResendVerificationRequested);
     on<VerifyEmailRequested>(_onVerifyEmailRequested);
@@ -189,32 +175,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     result.fold(
       (failure) => emit(AuthFailure(AuthOperation.login, failure)),
       (user) => emit(AuthSuccess(AuthOperation.login, user: user)),
-    );
-  }
-
-  Future<void> _onSignUpRequested(
-    SignUpRequested event,
-    Emitter<AuthState> emit,
-  ) async {
-    if (_busy(emit, AuthOperation.signup)) return;
-
-    final result = await _repository.signUp(
-      name: event.name,
-      email: event.email,
-      password: event.password,
-    );
-    if (emit.isDone) return;
-
-    result.fold(
-      (failure) => emit(AuthFailure(AuthOperation.signup, failure)),
-      (user) => emit(
-        AuthSuccess(
-          AuthOperation.signup,
-          user: user,
-          email: user.email,
-          message: 'auth.verification_sent'.tr(),
-        ),
-      ),
     );
   }
 

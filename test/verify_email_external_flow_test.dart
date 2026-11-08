@@ -77,6 +77,10 @@ Future<GoRouter> _pumpFlow(
         builder: (_, __) => const Scaffold(body: Text('Profile completion')),
       ),
       GoRoute(
+        path: AppRoutes.home,
+        builder: (_, __) => const Scaffold(body: Text('Account status check')),
+      ),
+      GoRoute(
         path: AppRoutes.login,
         builder: (_, __) => const Scaffold(body: Text('Sign in')),
       ),
@@ -124,8 +128,7 @@ void main() {
 
     expect(repository.verifyCalls, 1);
     expect(repository.lastToken, isNull);
-    expect(router.routeInformationProvider.value.uri.path,
-        AppRoutes.candidateProfile);
+    expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
     await repository.dispose();
     router.dispose();
   });
@@ -137,8 +140,7 @@ void main() {
 
     expect(repository.verifyCalls, 1);
     expect(repository.lastToken, isNull);
-    expect(router.routeInformationProvider.value.uri.path,
-        AppRoutes.candidateProfile);
+    expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
     await repository.dispose();
     router.dispose();
   });
@@ -153,8 +155,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.verifyCalls, 1);
-    expect(router.routeInformationProvider.value.uri.path,
-        AppRoutes.candidateProfile);
+    expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
     await repository.dispose();
     router.dispose();
   });
@@ -198,8 +199,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.verifyCalls, 2);
-    expect(router.routeInformationProvider.value.uri.path,
-        AppRoutes.candidateProfile);
+    expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
     await repository.dispose();
     router.dispose();
   });

@@ -1,0 +1,5 @@
+{
+  "message": "This content is locked until you finish the previous module.",
+  "error": { "code": "CONTENT_LOCKED" },
+  "request_id": "mock-403"
+}

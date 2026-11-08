@@ -61,6 +61,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               message: message ?? 'auth.password_changed'.tr(),
               status: 'success',
             );
+            context.go(AppRoutes.home);
           case AuthFailure(
               operation: AuthOperation.changePassword,
               :final failure,

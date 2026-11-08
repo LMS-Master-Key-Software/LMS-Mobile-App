@@ -1,0 +1,2534 @@
+openapi: 3.1.0
+
+info:
+  title: Master Key Academy — Candidate API
+  version: 1.0.0
+  summary: Contract required by the Flutter candidate app (package com.example.cources).
+  description: |
+    This document is generated FROM the Flutter client, not from a server.
+    Every path, field name, type and nullability below is what the app actually
+    parses in `lib/src/services/api/api_dto.dart`. The client validates each
+    response strictly: a missing required field, a wrong JSON type, or an
+    unknown enum value is turned into a `ServerFailure` and the screen shows an
+    error instead of content. Treat this file as binding.
+
+    ## Envelopes
+
+    Single resource:
+
+        { "data": { ... } }
+
+    A bare object (no `data` wrapper) is also accepted, but `data` is preferred
+    because it matches Laravel API Resources.
+
+    Paginated collection:
+
+        { "data": [ ... ], "meta": { "current_page": 1, "last_page": 3,
+                                     "per_page": 20, "total": 54 } }
+
+    `meta.current_page`, `meta.last_page` and `meta.total` are REQUIRED on every
+    paginated response. The client rejects the response unless
+    `current_page >= 1`, `last_page >= current_page` and `total >= 0`.
+    Use `->paginate()`; `simplePaginate()` and `cursorPaginate()` omit
+    `last_page`/`total` and will break the app.
+
+    ## Headers sent on EVERY request to this origin
+
+    | Header | Value | Notes |
+    |---|---|---|
+    | `Authorization` | `Bearer <token>` | Omitted only before login |
+    | `X-Device-Id` | 64 lowercase hex chars | Stable per installation; bind it to the account server-side |
+    | `X-Device-Platform` | `android`, `iOS`, `web`, `macOS`, `windows`, `linux`, `fuchsia` | Dart `TargetPlatform.name` — note the exact casing of `iOS`/`macOS` |
+    | `X-Installation-Secret` | 64 lowercase hex chars | Installation-scoped secret |
+    | `X-Request-Id` | opaque string | Echo it back as the `x-request-id` response header for tracing |
+    | `Accept` | `application/json` | |
+
+    The client attaches these only when the request origin exactly matches
+    `API_BASE_URL` (scheme + host + port), so the API must stay on one origin.
+
+    ## IDs
+
+    All resource ids are read as JSON **strings**. An integer id (`"id": 7`)
+    fails validation — cast ids in your resources: `'id' => (string) $this->id`.
+    Before issuing a request with a path id, the client checks the id against
+    `^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$`; ids outside that set are never
+    requested.
+
+    ## Timestamps
+
+    ISO-8601 strings parseable by `DateTime.parse` (e.g. `2026-11-05T09:30:00Z`).
+    Laravel's default `toJSON` format is fine. An unparseable non-null timestamp
+    is a hard failure.
+
+    ## Errors
+
+    Any non-2xx body should look like:
+
+        { "message": "Human readable reason.",
+          "error":   { "code": "MACHINE_CODE" },
+          "errors":  { "field": ["validation detail"] },
+          "request_id": "..." }
+
+    The client surfaces `message` (or the first entry of `errors`) to the user.
+    Recognised machine codes:
+
+    | Code | Effect in the app |
+    |---|---|
+    | `PASSWORD_CHANGE_REQUIRED` (with 403) | Routes to the initial-password screen |
+    | `PLAYBACK_AUTHORIZATION_EXPIRED` (or HTTP 410) | Re-requests a playback authorization |
+
+    A `401` on any request that carried a token clears the stored token and
+    expires the local session. Use `403` (not `401`) for "authenticated but not
+    entitled", otherwise the candidate is signed out unintentionally.
+
+servers:
+  - url: https://clinic.rcvryclub.tech/api
+    description: Production (certificate SAN must cover this host)
+  - url: http://localhost:8000/api
+    description: Local development (plain http is accepted only for localhost in debug builds)
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+    description: Implemented and verified against the live backend.
+  - name: Candidate
+    description: Profile, settings, verification, device, account.
+  - name: Catalog
+    description: Levels, courses, lectures.
+  - name: Playback
+    description: Video authorization and progress.
+  - name: Quiz
+  - name: Discussion
+  - name: Announcements & Notifications
+  - name: App
+
+paths:
+
+  # ─────────────────────────── Auth ───────────────────────────
+
+  /v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in with email and password
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  description: Trimmed by the client before sending.
+                password:
+                  type: string
+      responses:
+        '200':
+          description: |
+            A token and a user record are both required. The client searches for
+            the token under `token`, `access_token`, `auth_token`, `api_token` or
+            `plain_text_token`, at the root or inside `data`, `auth`,
+            `authorisation` or `data.token_data`. `data.token` is the shape the
+            live backend already returns — keep it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [token, user]
+                    properties:
+                      token:
+                        type: string
+                      token_type:
+                        type: string
+                        const: Bearer
+                      password_change_required:
+                        type: boolean
+                      user:
+                        $ref: '#/components/schemas/User'
+              example:
+                data:
+                  token: 3|xYKq7vN2mPd0Lr8wQsT5bHjF1cZaEoUi9gRkMvXy
+                  token_type: Bearer
+                  password_change_required: true
+                  user:
+                    id: "42"
+                    name: Candidate Name
+                    email: candidate@example.com
+                    status: pending
+                    password_changed_at: null
+                    email_verified_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current access token
+      operationId: logout
+      responses:
+        '204':
+          description: Token revoked. The client clears local state regardless of the status code.
+        '200':
+          description: Token revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/auth/initial-password:
+    post:
+      tags: [Auth]
+      summary: Replace the initial (admin-issued) password
+      description: |
+        Wired to the in-app change-password screen. On success the backend must
+        set `password_changed_at`, after which `GET /v1/me` stops returning
+        `PASSWORD_CHANGE_REQUIRED`. Decide explicitly whether this endpoint also
+        serves ordinary password changes, or add a separate route for those.
+      operationId: setInitialPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password:
+                  type: string
+                password:
+                  type: string
+                password_confirmation:
+                  type: string
+                  description: Always equal to `password`.
+      responses:
+        '200':
+          description: Password replaced.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/me:
+    get:
+      tags: [Auth]
+      summary: Current authenticated user
+      description: |
+        Used for session restore on launch. `password_changed_at == null` routes
+        the candidate to the initial-password screen; a non-null value lets them
+        continue. A 401 or 403 here clears the stored token.
+
+        The app does not force email verification for this backend because
+        `/v1/me` exposes no verification flag. If you add `email_verified_at`,
+        the app will start treating `null` as unverified — coordinate before
+        adding it.
+      operationId: me
+      responses:
+        '200':
+          description: Current user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            Returned with `error.code = PASSWORD_CHANGE_REQUIRED` while the
+            initial password has not been replaced.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Change the initial password to continue.
+                error:
+                  code: PASSWORD_CHANGE_REQUIRED
+
+  # ───────────────────────── Candidate ─────────────────────────
+
+  /v1/candidate/profile:
+    get:
+      tags: [Candidate]
+      summary: Candidate profile
+      description: |
+        `is_newly_registered` and `profile_complete` are REQUIRED booleans — the
+        client throws `Invalid candidate profile response.` if either is missing
+        or not a boolean. Together they drive the verification gate:
+        `!is_newly_registered && profile_complete` → treated as `approved`,
+        anything else → `profile_incomplete`.
+      operationId: getProfile
+      responses:
+        '200':
+          description: Profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CandidateProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags: [Candidate]
+      summary: Update candidate profile
+      description: After a successful update the client immediately re-fetches `GET /v1/candidate/profile` and `GET /v1/candidate/entitlements`.
+      operationId: updateProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, phone, education]
+              properties:
+                name:
+                  type: string
+                phone:
+                  type: string
+                education:
+                  type: string
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CandidateProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/candidate/sessions/current:
+    delete:
+      tags: [Candidate]
+      summary: End the current backend session
+      description: Server-side session teardown, separate from token revocation at `/v1/auth/logout`.
+      operationId: endCurrentSession
+      responses:
+        '204':
+          description: Session ended.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/candidate/settings:
+    get:
+      tags: [Candidate]
+      summary: Candidate settings
+      description: |
+        The client reads this as a free-form object and does not yet require any
+        specific key. The properties below are the proposed shape — confirm with
+        the Flutter side before relying on them.
+      operationId: getSettings
+      responses:
+        '200':
+          description: Settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CandidateSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Candidate]
+      summary: Update candidate settings
+      operationId: updateSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateSettings'
+      responses:
+        '200':
+          description: Updated settings (same shape as GET).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CandidateSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/candidate/verification:
+    get:
+      tags: [Candidate]
+      summary: Document verification state
+      operationId: getVerification
+      responses:
+        '200':
+          description: Verification state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Verification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/candidate/verification/document:
+    post:
+      tags: [Candidate]
+      summary: Upload the verification document
+      description: |
+        `multipart/form-data` with a single file part named `document`.
+        The client streams upload progress, so do not buffer-and-redirect.
+        Return `413` for oversized files and `415` for rejected types — both map
+        to specific messages in the app. State the accepted types and the size
+        limit so the client can pre-filter.
+      operationId: uploadVerificationDocument
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [document]
+              properties:
+                document:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Verification state after the upload (expected status `pending`).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Verification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags: [Candidate]
+      summary: Replace the verification document
+      description: Same payload and responses as POST; used when a document was rejected.
+      operationId: replaceVerificationDocument
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [document]
+              properties:
+                document:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Verification state after the replacement.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Verification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+
+  /v1/candidate/entitlements:
+    get:
+      tags: [Candidate]
+      summary: Course entitlements granted to this candidate
+      description: |
+        Access control lives here: a course is playable only while it has an
+        `active` entitlement. The client walks every page (`per_page=100`) and
+        requires `meta.current_page` to equal the requested page.
+
+        Validation traps: `expires_at`, when present, must be strictly AFTER
+        `activated_at`; and `status` must be one of the four values below — any
+        other value raises `Unknown course entitlement status.`
+      operationId: listEntitlements
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated entitlements.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Entitlement'
+              example:
+                data:
+                  - course_id: foundations
+                    status: active
+                    activated_at: '2026-10-01T08:00:00Z'
+                    expires_at: '2027-10-01T08:00:00Z'
+                meta:
+                  current_page: 1
+                  last_page: 1
+                  per_page: 100
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ────────────────────────── Catalog ──────────────────────────
+
+  /v1/levels:
+    get:
+      tags: [Catalog]
+      summary: Levels
+      description: |
+        Read as free-form paginated objects today; the shape below is the
+        proposal. `assigned_level` on the profile refers to `number`.
+      operationId: listLevels
+      parameters:
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Paginated levels.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Level'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/levels/{levelId}:
+    get:
+      tags: [Catalog]
+      summary: One level
+      description: Declared in the client contract but not called by any screen yet (low priority).
+      operationId: getLevel
+      parameters:
+        - $ref: '#/components/parameters/LevelId'
+      responses:
+        '200':
+          description: Level.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Level'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/courses:
+    get:
+      tags: [Catalog]
+      summary: Course catalog
+      operationId: listCourses
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: level
+          in: query
+          required: false
+          description: Filter by level number.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated courses.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Course'
+              example:
+                data:
+                  - id: foundations
+                    title: Dental Foundations
+                    level: 1
+                    entitlement_status: active
+                    description: Core concepts for fellowship preparation.
+                    lectures_count: 2
+                meta:
+                  current_page: 1
+                  last_page: 1
+                  per_page: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/candidate/courses:
+    get:
+      tags: [Catalog]
+      summary: Courses this candidate is enrolled in
+      description: Same item shape as `/v1/courses`, restricted to courses with an entitlement.
+      operationId: listMyCourses
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated courses.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Course'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/courses/{courseId}:
+    get:
+      tags: [Catalog]
+      summary: One course
+      operationId: getCourse
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+      responses:
+        '200':
+          description: Course.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Course'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/courses/{courseId}/progress:
+    get:
+      tags: [Catalog]
+      summary: Aggregate progress for one course
+      description: '`total_lectures` must be >= `completed_lectures`, otherwise the response is rejected.'
+      operationId: getCourseProgress
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+      responses:
+        '200':
+          description: Course progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CourseProgress'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/courses/{courseId}/lectures:
+    get:
+      tags: [Catalog]
+      summary: Lectures of one course
+      description: Requested with `per_page=50`. `chapter_id` / `chapter_title` group lectures into sections in the UI.
+      operationId: listLectures
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated lectures.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Lecture'
+              example:
+                data:
+                  - id: anatomy
+                    title: Oral anatomy and landmarks
+                    duration_seconds: 1320
+                    completed: false
+                    chapter_id: module-1
+                    chapter_title: Foundations
+                    has_video: true
+                    has_quiz: true
+                    access_status: active
+                meta:
+                  current_page: 1
+                  last_page: 1
+                  per_page: 50
+                  total: 1
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/courses/{courseId}/lectures/{lectureId}:
+    get:
+      tags: [Catalog]
+      summary: One lecture
+      operationId: getLecture
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+      responses:
+        '200':
+          description: Lecture.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Lecture'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ────────────────────────── Playback ──────────────────────────
+
+  /v1/courses/{courseId}/lectures/{lectureId}/playback-authorizations:
+    post:
+      tags: [Playback]
+      summary: Authorize playback of one lecture
+      description: |
+        POST (not GET) — each call mints a short-lived authorization. This is the
+        single enforcement point for video access: check the entitlement, the
+        bound device (`X-Device-Id`) and the level here.
+
+        `provider` selects the player. Two shapes are accepted:
+
+        * `"provider": "youtube"` plus `"video_id": "<11 chars>"`
+        * `"provider": "protected_hls"` plus `"playback_url"` (or `manifest_url`)
+        * or an object: `"provider": { "type": "youtube", "video_id": "..." }`
+
+        Hard rules: `video_id` must match `^[A-Za-z0-9_-]{11}$`; every URL must
+        be `https` with a non-empty host; `"provider": "mock"` is rejected
+        outright. Omitting `provider` falls back to a legacy `url` field treated
+        as protected HLS — do not use it in new work.
+
+        When the authorization has expired, answer the next request with `410`
+        or `error.code = PLAYBACK_AUTHORIZATION_EXPIRED`; the app then silently
+        re-authorizes. `expires_at` should be minutes, not hours.
+      operationId: authorizePlayback
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+      responses:
+        '200':
+          description: Playback authorization.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PlaybackAuthorization'
+              examples:
+                youtube:
+                  summary: YouTube-backed lecture
+                  value:
+                    data:
+                      provider: youtube
+                      video_id: dQw4w9WgXcQ
+                      expires_at: '2026-11-05T10:05:00Z'
+                      resume_seconds: 184
+                      session_id: pbs_01JBX7TQ9K
+                      completion_policy:
+                        minimum_watched_ratio: 0.9
+                        allow_seeking: false
+                protected_hls:
+                  summary: Signed HLS manifest
+                  value:
+                    data:
+                      provider: protected_hls
+                      playback_url: https://cdn.example.com/hls/anatomy/master.m3u8?token=...
+                      expires_at: '2026-11-05T10:05:00Z'
+                      resume_seconds: 0
+                      session_id: pbs_01JBX7TQ9M
+                      capabilities:
+                        adaptive_quality: true
+                        manual_quality_selection: true
+                        subtitles: true
+                        audio_track_selection: false
+                      quality_options:
+                        - id: '720'
+                          label: 720p
+                          height: 720
+                          bitrate_kbps: 2500
+                        - id: '480'
+                          label: 480p
+                          height: 480
+                          bitrate_kbps: 1200
+                      subtitle_tracks:
+                        - id: ar
+                          label: العربية
+                          language: ar
+                          url: https://cdn.example.com/subs/anatomy.ar.vtt
+                      completion_policy:
+                        minimum_watched_ratio: 0.9
+                        allow_seeking: true
+        '403':
+          description: No active entitlement, wrong device, or level not reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          description: Authorization expired — the client re-authorizes immediately.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Playback authorization expired.
+                error:
+                  code: PLAYBACK_AUTHORIZATION_EXPIRED
+
+  /v1/courses/{courseId}/lectures/{lectureId}/progress:
+    get:
+      tags: [Playback]
+      summary: Saved progress for one lecture
+      operationId: getLectureProgress
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+      responses:
+        '200':
+          description: Lecture progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LectureProgress'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Playback]
+      summary: Save progress for one lecture
+      description: |
+        Idempotent upsert, called periodically while the video plays and once on
+        exit. Respond with the stored row so the client can reconcile. Clamp
+        rather than reject out-of-range values where you can — a 422 here shows
+        an error over the player.
+      operationId: saveLectureProgress
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [position_seconds, watched_seconds, completed]
+              properties:
+                position_seconds:
+                  type: integer
+                  minimum: 0
+                  description: Resume point.
+                watched_seconds:
+                  type: integer
+                  minimum: 0
+                  description: Total unique seconds watched; used against `completion_policy.minimum_watched_ratio`.
+                completed:
+                  type: boolean
+      responses:
+        '200':
+          description: Stored progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LectureProgress'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  # ──────────────────────────── Quiz ────────────────────────────
+
+  /v1/courses/{courseId}/lectures/{lectureId}/quiz:
+    get:
+      tags: [Quiz]
+      summary: Quiz questions for one lecture
+      description: |
+        Paginated, even though the app loads a single page.
+
+        **Each option MUST carry a stable `id`.** The quiz screen builds its
+        answer map as `{ question.id: option.id }` and dereferences `option.id`
+        without a null check, so an option without an id crashes the submit
+        path. Never include the correct answer in this payload.
+      operationId: getQuizQuestions
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+      responses:
+        '200':
+          description: Paginated questions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/QuizQuestion'
+              example:
+                data:
+                  - id: q1
+                    prompt: Which tooth surface faces the tongue?
+                    options:
+                      - id: o1
+                        label: Lingual
+                      - id: o2
+                        label: Buccal
+                      - id: o3
+                        label: Occlusal
+                meta:
+                  current_page: 1
+                  last_page: 1
+                  per_page: 15
+                  total: 1
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/courses/{courseId}/lectures/{lectureId}/quiz/attempts:
+    get:
+      tags: [Quiz]
+      summary: Previous attempts
+      operationId: listQuizAttempts
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Paginated attempt results.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/QuizResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Quiz]
+      summary: Submit an attempt
+      description: |
+        `answers` maps question id → chosen option id, using exactly the ids
+        returned by `GET .../quiz`. Grading and the pass mark are server-owned;
+        the app only renders `score`, `total` and `passed`.
+      operationId: submitQuizAttempt
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answers]
+              properties:
+                answers:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: '`{ "<question_id>": "<option_id>" }`'
+            example:
+              answers:
+                q1: o1
+                q2: o2
+      responses:
+        '201':
+          description: Graded attempt.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/QuizResult'
+              example:
+                data:
+                  attempt_id: att_01JBX8
+                  score: 2
+                  total: 2
+                  passed: true
+        '200':
+          description: Graded attempt (also accepted).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/QuizResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: Attempt limit or cooldown reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/courses/{courseId}/lectures/{lectureId}/quiz/attempts/{attemptId}:
+    get:
+      tags: [Quiz]
+      summary: Review one attempt
+      description: |
+        Read as a free-form object today (the review screen is not wired yet).
+        The shape below is the proposal: per-question correctness plus an
+        explanation. This is the only endpoint allowed to reveal correct answers.
+      operationId: reviewQuizAttempt
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+        - name: attemptId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: Attempt review.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/QuizAttemptReview'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ───────────────────────── Discussion ─────────────────────────
+
+  /v1/courses/{courseId}/lectures/{lectureId}/questions:
+    get:
+      tags: [Discussion]
+      summary: Questions asked on one lecture
+      description: |
+        Threaded: a reply carries `parent_id`. Return the candidate's own
+        `pending` posts so they can see their submission awaiting moderation,
+        but never other candidates' pending posts.
+      operationId: listLectureQuestions
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Paginated posts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DiscussionPost'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Discussion]
+      summary: Ask a question on one lecture
+      operationId: createLectureQuestion
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscussionPostInput'
+      responses:
+        '201':
+          description: 'Created post — normally `moderation_status: pending`.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DiscussionPost'
+        '200':
+          description: Created post (also accepted).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DiscussionPost'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: Posting rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/courses/{courseId}/lectures/{lectureId}/questions/{postId}/reports:
+    post:
+      tags: [Discussion]
+      summary: Report a lecture question
+      description: The client ignores the body and only checks for a 2xx.
+      operationId: reportLectureQuestion
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/LectureId'
+        - $ref: '#/components/parameters/PostId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+      responses:
+        '201':
+          description: Report recorded.
+        '204':
+          description: Report recorded.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/courses/{courseId}/conversation:
+    get:
+      tags: [Discussion]
+      summary: Course-wide conversation
+      description: Same item shape as lecture questions, scoped to the course.
+      operationId: listCourseConversation
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Paginated posts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DiscussionPost'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Discussion]
+      summary: Post into the course conversation
+      operationId: createCourseConversationPost
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscussionPostInput'
+      responses:
+        '201':
+          description: Created post.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DiscussionPost'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/courses/{courseId}/conversation/{postId}/reports:
+    post:
+      tags: [Discussion]
+      summary: Report a conversation post
+      operationId: reportCourseConversationPost
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/PostId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+      responses:
+        '201':
+          description: Report recorded.
+        '204':
+          description: Report recorded.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # ─────────────── Announcements & Notifications ───────────────
+
+  /v1/courses/{courseId}/announcements:
+    get:
+      tags: [Announcements & Notifications]
+      summary: Announcements for one course
+      operationId: listCourseAnnouncements
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Paginated announcements.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Announcement'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/courses/{courseId}/announcements/{announcementId}:
+    get:
+      tags: [Announcements & Notifications]
+      summary: One course announcement
+      operationId: getCourseAnnouncement
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+        - $ref: '#/components/parameters/AnnouncementId'
+      responses:
+        '200':
+          description: Announcement.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Announcement'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/candidate/announcements:
+    get:
+      tags: [Announcements & Notifications]
+      summary: Cross-course announcement feed
+      description: Everything the candidate should see, newest first, across all their courses plus academy-wide posts.
+      operationId: listAnnouncementFeed
+      parameters:
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Paginated announcements.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Announcement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/candidate/announcements/{announcementId}:
+    get:
+      tags: [Announcements & Notifications]
+      summary: One announcement from the feed
+      operationId: getFeedAnnouncement
+      parameters:
+        - $ref: '#/components/parameters/AnnouncementId'
+      responses:
+        '200':
+          description: Announcement.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Announcement'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/candidate/notifications:
+    get:
+      tags: [Announcements & Notifications]
+      summary: Notification inbox
+      description: |
+        Read state is carried by `read_at`, not a boolean: the client sets
+        `read = read_at != null`. Omit the field or send `null` for unread.
+      operationId: listNotifications
+      parameters:
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Paginated notifications.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Paginated'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Notification'
+              example:
+                data:
+                  - id: ntf_01JBX9
+                    title: Document approved
+                    body: Your verification document was approved.
+                    category: verification
+                    read_at: null
+                    created_at: '2026-11-04T18:20:00Z'
+                meta:
+                  current_page: 1
+                  last_page: 1
+                  per_page: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/candidate/notifications/{notificationId}:
+    get:
+      tags: [Announcements & Notifications]
+      summary: One notification
+      operationId: getNotification
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Notification.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Announcements & Notifications]
+      summary: Mark a notification read
+      description: 'The client sends `{ "read": true }` and only checks for a 2xx. Set `read_at` server-side.'
+      operationId: markNotificationRead
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [read]
+              properties:
+                read:
+                  type: boolean
+                  const: true
+      responses:
+        '200':
+          description: Updated notification.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '204':
+          description: Marked read.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/candidate/notification-preferences:
+    get:
+      tags: [Announcements & Notifications]
+      summary: Notification preferences
+      description: |
+        All five keys are REQUIRED booleans. If any one is missing or not a
+        boolean, the whole screen fails with `Invalid notification preferences
+        response.` and the toggles stay locked.
+      operationId: getNotificationPreferences
+      responses:
+        '200':
+          description: Preferences.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/NotificationPreferences'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Announcements & Notifications]
+      summary: Replace notification preferences
+      description: |
+        The client sends the complete set (optimistic update) and reverts the
+        toggle if the call fails. Echo the stored values back.
+      operationId: updateNotificationPreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferences'
+      responses:
+        '200':
+          description: Stored preferences.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/NotificationPreferences'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/candidate/push-tokens:
+    post:
+      tags: [Announcements & Notifications]
+      summary: Register a push token
+      description: Idempotent upsert keyed on the token. Replace any stale token bound to the same `X-Device-Id`.
+      operationId: registerPushToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, platform]
+              properties:
+                token:
+                  type: string
+                platform:
+                  type: string
+                  examples: [android, iOS, web]
+      responses:
+        '201':
+          description: Token registered.
+        '204':
+          description: Token registered.
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  # ──────────────── Device, support, account, app ────────────────
+
+  /v1/candidate/device:
+    get:
+      tags: [Candidate]
+      summary: Device binding state
+      description: |
+        Backs single-device enforcement. Compare the stored binding against the
+        incoming `X-Device-Id` and report the result here. The app offers no
+        local reset — a reset is always an administrator action.
+      operationId: getDevice
+      responses:
+        '200':
+          description: Device state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Device'
+              example:
+                data:
+                  status: current
+                  registered_device:
+                    name: iPhone 16 Pro
+                    platform: iOS
+                    model: iPhone17,1
+                  bound_at: '2026-10-01T08:00:00Z'
+                  reset_request: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/candidate/device-reset-requests:
+    post:
+      tags: [Candidate]
+      summary: Request a device reset
+      description: |
+        `request_id` and `status` are both REQUIRED non-empty strings — the
+        client rejects the receipt otherwise (`Invalid device reset receipt
+        response.`).
+      operationId: requestDeviceReset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+      responses:
+        '201':
+          description: Request recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DeviceResetReceipt'
+              example:
+                data:
+                  request_id: drr_01JBXA
+                  status: pending
+        '200':
+          description: Request recorded (also accepted).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DeviceResetReceipt'
+        '409':
+          description: A reset request is already open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/candidate/support-requests:
+    post:
+      tags: [Candidate]
+      summary: Contact support
+      description: |
+        `ticket_id` and `status` are both REQUIRED non-empty strings — the client
+        rejects the receipt otherwise (`Invalid support receipt response.`).
+      operationId: createSupportRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, message]
+              properties:
+                subject:
+                  type: string
+                message:
+                  type: string
+      responses:
+        '201':
+          description: Ticket created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SupportReceipt'
+              example:
+                data:
+                  ticket_id: sup_01JBXB
+                  status: open
+        '200':
+          description: Ticket created (also accepted).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SupportReceipt'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/candidate/account:
+    delete:
+      tags: [Candidate]
+      summary: Delete the account
+      description: |
+        Sent with a JSON body on DELETE — make sure the route reads the body
+        (`$request->input('confirmation')`). `confirmation` is a phrase the
+        candidate types; validate it and answer 422 on mismatch. The client only
+        checks for a 2xx, then signs out locally.
+      operationId: deleteAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmation]
+              properties:
+                confirmation:
+                  type: string
+      responses:
+        '204':
+          description: Account deleted or scheduled for deletion.
+        '200':
+          description: Account deleted or scheduled for deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/app/version:
+    get:
+      tags: [App]
+      summary: Minimum and latest app version
+      description: |
+        Read as a free-form object today; the shape below is the proposal that
+        backs the force-update screen. `platform` is the only query parameter.
+      operationId: getAppVersion
+      security: []
+      parameters:
+        - name: platform
+          in: query
+          required: true
+          schema:
+            type: string
+            examples: [android, iOS]
+      responses:
+        '200':
+          description: Version policy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AppVersion'
+              example:
+                data:
+                  latest_version: 1.4.0
+                  minimum_version: 1.2.0
+                  update_required: false
+                  store_url: https://play.google.com/store/apps/details?id=com.example.cources
+                  release_notes: Playback stability fixes.
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Laravel Sanctum personal access token.
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      required: false
+      description: 'Client values in use: 20 (courses), 50 (lectures), 100 (entitlements).'
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    CourseId:
+      name: courseId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ResourceId'
+    LectureId:
+      name: lectureId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ResourceId'
+    LevelId:
+      name: levelId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ResourceId'
+    PostId:
+      name: postId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ResourceId'
+    AnnouncementId:
+      name: announcementId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ResourceId'
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ResourceId'
+
+  schemas:
+
+    ResourceId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$'
+      description: |
+        Always a JSON string, never a number. The client refuses to build a
+        request for an id outside this pattern.
+
+    Paginated:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: {}
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PaginationMeta:
+      type: object
+      required: [current_page, last_page, total]
+      description: |
+        Laravel's `->paginate()` produces this. `current_page >= 1`,
+        `last_page >= current_page` and `total >= 0` are enforced client-side;
+        an empty page must still report `current_page: 1, last_page: 1,
+        total: 0`. The client also accepts these three keys at the response root
+        instead of under `meta`.
+      properties:
+        current_page:
+          type: integer
+          minimum: 1
+        last_page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Shown to the candidate; keep it user-safe and under 300 characters.
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              description: Machine code. `PASSWORD_CHANGE_REQUIRED` and `PLAYBACK_AUTHORIZATION_EXPIRED` have special handling.
+        code:
+          type: string
+          description: Accepted as an alternative to `error.code`.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: Laravel validation bag; the first entry is shown if `message` is absent.
+        request_id:
+          type: string
+          pattern: '^[A-Za-z0-9._:-]{1,128}$'
+
+    MessageOnly:
+      type: object
+      properties:
+        message:
+          type: string
+
+    User:
+      type: object
+      required: [id, email]
+      description: |
+        Returned by `/v1/auth/login` (as `data.user`) and `/v1/me` (as `data`).
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        email:
+          type: string
+          format: email
+        name:
+          type: [string, 'null']
+        photo_url:
+          type: [string, 'null']
+          description: '`photoUrl` is also accepted.'
+        status:
+          type: string
+          examples: [pending, active, suspended]
+        password_changed_at:
+          type: [string, 'null']
+          format: date-time
+          description: '`null` sends the candidate to the initial-password screen.'
+        email_verified_at:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            Not currently returned by the live backend, and the app therefore
+            skips email verification. Adding it makes `null` mean "unverified"
+            and will start blocking verified-only screens — coordinate first.
+
+    CandidateProfile:
+      type: object
+      required: [name, email, is_newly_registered, profile_complete]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          description: Send `""` rather than `null` when unset.
+        education:
+          type: string
+          description: Send `""` rather than `null` when unset.
+        is_newly_registered:
+          type: boolean
+          description: REQUIRED boolean. `true` while the candidate has not completed first-run setup.
+        profile_complete:
+          type: boolean
+          description: REQUIRED boolean. `true` once every mandatory profile field is filled.
+        assigned_level:
+          type: [integer, 'null']
+          description: Descriptive only — it never grants access. Must be an integer, not a string.
+
+    CandidateSettings:
+      type: object
+      description: Proposed shape; the client currently reads it as a free-form object.
+      properties:
+        locale:
+          type: string
+          examples: [en, ar]
+        theme:
+          type: string
+          examples: [light, dark, system]
+        autoplay_next_lecture:
+          type: boolean
+        download_over_wifi_only:
+          type: boolean
+
+    Verification:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [profile_incomplete, not_submitted, uploading, pending, approved, rejected, blocked]
+          description: |
+            Closed set — any other value fails with `Unknown verification
+            status.` and blanks the screen. `uploading` is a client-side
+            transient; the server normally returns one of the other six.
+        assigned_level:
+          type: [integer, 'null']
+        rejection_reason:
+          type: [string, 'null']
+          description: Shown verbatim when `status = rejected`.
+        document_name:
+          type: [string, 'null']
+          description: Original filename of the stored document.
+
+    Entitlement:
+      type: object
+      required: [course_id, status, activated_at]
+      properties:
+        course_id:
+          $ref: '#/components/schemas/ResourceId'
+        status:
+          type: string
+          enum: [active, expired, revoked, suspended]
+          description: Closed set — any other value fails with `Unknown course entitlement status.`
+        activated_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            When non-null it must be strictly AFTER `activated_at`, otherwise the
+            whole entitlement page is rejected. Use `null` for open-ended access —
+            never a date at or before `activated_at`.
+
+    Level:
+      type: object
+      description: Proposed shape; read as a free-form object today.
+      required: [id, number, title]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        number:
+          type: integer
+          description: Matches `Course.level` and `CandidateProfile.assigned_level`.
+        title:
+          type: string
+        description:
+          type: [string, 'null']
+        courses_count:
+          type: integer
+          minimum: 0
+
+    Course:
+      type: object
+      required: [id, title, level, entitlement_status]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        title:
+          type: string
+          minLength: 1
+        level:
+          type: integer
+          description: Must be an integer. A string such as `"1"` fails validation.
+        entitlement_status:
+          type: string
+          description: |
+            REQUIRED on every course, in the catalog too. This candidate's
+            relationship to the course. Use the `Entitlement.status` values plus
+            `none` for a course they have no grant for.
+          examples: [active, expired, revoked, suspended, none]
+        description:
+          type: [string, 'null']
+        lectures_count:
+          type: [integer, 'null']
+          minimum: 0
+
+    Lecture:
+      type: object
+      required: [id, title, duration_seconds, completed]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        title:
+          type: string
+          minLength: 1
+        duration_seconds:
+          type: integer
+          minimum: 0
+          description: Must be an integer (seconds, not minutes).
+        completed:
+          type: boolean
+          description: REQUIRED. This candidate's completion state for the lecture.
+        chapter_id:
+          type: [string, 'null']
+          description: Groups lectures into sections in the UI.
+        chapter_title:
+          type: [string, 'null']
+        has_video:
+          type: [boolean, 'null']
+        has_quiz:
+          type: [boolean, 'null']
+          description: Controls whether the quiz tab is offered.
+        access_status:
+          type: [string, 'null']
+          description: Per-lecture gate (for example a locked preview).
+          examples: [active, locked, expired]
+
+    CourseProgress:
+      type: object
+      required: [completed_lectures, total_lectures]
+      properties:
+        completed_lectures:
+          type: integer
+          minimum: 0
+        total_lectures:
+          type: integer
+          minimum: 0
+          description: Must be >= `completed_lectures`.
+        last_lecture_id:
+          type: [string, 'null']
+          description: Drives the "continue where you left off" action.
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+
+    LectureProgress:
+      type: object
+      required: [position_seconds, completed]
+      properties:
+        position_seconds:
+          type: integer
+          minimum: 0
+        completed:
+          type: boolean
+        watched_seconds:
+          type: [integer, 'null']
+          minimum: 0
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+
+    PlaybackAuthorization:
+      type: object
+      required: [expires_at, resume_seconds]
+      properties:
+        provider:
+          description: |
+            Either a string (`youtube` / `protected_hls`) paired with the
+            sibling field for that type, or an object carrying both. `mock` is
+            rejected. Omitting it falls back to the legacy `url` field.
+          oneOf:
+            - type: string
+              enum: [youtube, protected_hls]
+            - type: object
+              required: [type]
+              properties:
+                type:
+                  type: string
+                  enum: [youtube, protected_hls]
+                video_id:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{11}$'
+                manifest_url:
+                  type: string
+                  format: uri
+        video_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{11}$'
+          description: Required when `provider` is `youtube`. Exactly 11 characters.
+        playback_url:
+          type: string
+          format: uri
+          description: Required when `provider` is `protected_hls`. Must be `https`. `manifest_url` is also accepted.
+        url:
+          type: string
+          format: uri
+          description: Legacy field used only when `provider` is absent; treated as a protected HLS manifest. Deprecated.
+        expires_at:
+          type: string
+          format: date-time
+          description: REQUIRED. Keep it short (minutes).
+        resume_seconds:
+          type: integer
+          minimum: 0
+          description: REQUIRED integer. `resume_position_seconds` is also accepted.
+        session_id:
+          type: [string, 'null']
+          description: Correlates playback telemetry and lets you revoke one session.
+        capabilities:
+          $ref: '#/components/schemas/PlaybackCapabilities'
+        quality_options:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaybackQuality'
+        subtitle_tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubtitleTrack'
+        completion_policy:
+          $ref: '#/components/schemas/CompletionPolicy'
+
+    PlaybackCapabilities:
+      type: object
+      description: Every flag is optional and defaults to `false`, but a present value must be a real boolean — `null` or `0` is rejected.
+      properties:
+        adaptive_quality:
+          type: boolean
+        manual_quality_selection:
+          type: boolean
+        subtitles:
+          type: boolean
+        audio_track_selection:
+          type: boolean
+
+    PlaybackQuality:
+      type: object
+      required: [id, label]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+          examples: [720p]
+        height:
+          type: [integer, 'null']
+          minimum: 1
+          description: Must be > 0 when present.
+        bitrate_kbps:
+          type: [integer, 'null']
+          minimum: 1
+          description: Must be > 0 when present.
+
+    SubtitleTrack:
+      type: object
+      required: [id, label, language, url]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        label:
+          type: string
+        language:
+          type: string
+          examples: [ar, en]
+        url:
+          type: string
+          format: uri
+          description: Must be `https` with a non-empty host.
+
+    CompletionPolicy:
+      type: object
+      required: [minimum_watched_ratio, allow_seeking]
+      description: Server-owned completion rule. Both fields are required when the object is present.
+      properties:
+        minimum_watched_ratio:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1
+          description: Must be > 0 and <= 1 (for example `0.9`).
+        allow_seeking:
+          type: boolean
+          description: '`false` disables scrubbing in the player.'
+
+    QuizQuestion:
+      type: object
+      required: [id, prompt, options]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        prompt:
+          type: string
+        options:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/QuizOption'
+
+    QuizOption:
+      type: object
+      required: [id, label]
+      description: |
+        A bare string is technically parsed, but the quiz screen keys answers on
+        `option.id` and dereferences it without a null check — always send the
+        object form with an `id`. Never include correctness here.
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        label:
+          type: string
+          description: '`text` is also accepted as the key.'
+
+    QuizResult:
+      type: object
+      required: [attempt_id, score, total, passed]
+      description: All four fields are required with exactly these types.
+      properties:
+        attempt_id:
+          $ref: '#/components/schemas/ResourceId'
+        score:
+          type: integer
+        total:
+          type: integer
+        passed:
+          type: boolean
+          description: Server-owned pass decision; the app never recomputes it.
+
+    QuizAttemptReview:
+      type: object
+      description: Proposed shape; read as a free-form object today.
+      properties:
+        attempt_id:
+          $ref: '#/components/schemas/ResourceId'
+        score:
+          type: integer
+        total:
+          type: integer
+        passed:
+          type: boolean
+        submitted_at:
+          type: string
+          format: date-time
+        answers:
+          type: array
+          items:
+            type: object
+            properties:
+              question_id:
+                type: string
+              prompt:
+                type: string
+              selected_option_id:
+                type: [string, 'null']
+              correct_option_id:
+                type: string
+              correct:
+                type: boolean
+              explanation:
+                type: [string, 'null']
+
+    DiscussionPostInput:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+        parent_id:
+          type: string
+          description: Present only when the post is a reply.
+
+    DiscussionPost:
+      type: object
+      required: [id, body, moderation_status]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        body:
+          type: string
+        moderation_status:
+          type: string
+          enum: [pending, approved, rejected]
+          description: REQUIRED. The UI renders a distinct state for each value.
+        parent_id:
+          type: [string, 'null']
+
+    Notification:
+      type: object
+      required: [id, title, body]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        title:
+          type: string
+        body:
+          type: string
+        category:
+          type: [string, 'null']
+          description: Align with the notification-preference keys so a disabled category is never delivered.
+          enum: [verification, lectures, quizzes, discussions, announcements, null]
+        read_at:
+          type: [string, 'null']
+          format: date-time
+          description: Presence (not a boolean) is what marks the notification read.
+        created_at:
+          type: [string, 'null']
+          format: date-time
+          description: Must be parseable when present.
+
+    NotificationPreferences:
+      type: object
+      required: [verification, lectures, quizzes, discussions, announcements]
+      description: Exactly these five keys, all booleans, all required in both directions.
+      properties:
+        verification:
+          type: boolean
+        lectures:
+          type: boolean
+        quizzes:
+          type: boolean
+        discussions:
+          type: boolean
+        announcements:
+          type: boolean
+
+    Announcement:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        title:
+          type: string
+          minLength: 1
+        body:
+          type: [string, 'null']
+        published_at:
+          type: [string, 'null']
+          format: date-time
+
+    Device:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [current, registered, mismatch, reset_required, revoked, device_revoked, locked, suspended]
+          description: |
+            `current`/`registered` → this device is the bound one.
+            `mismatch` → another device holds the binding.
+            `reset_required`/`revoked`/`device_revoked` → binding cleared, admin action needed.
+            `locked`/`suspended` → account-level block.
+            An unrecognised value renders a generic server message.
+        registered_device:
+          type: [object, 'null']
+          description: The UI reads only `name`.
+          properties:
+            name:
+              type: string
+            platform:
+              type: string
+            model:
+              type: string
+        bound_at:
+          type: [string, 'null']
+          format: date-time
+        reset_request:
+          type: [object, 'null']
+          description: The UI reads only `status`.
+          properties:
+            status:
+              type: string
+              examples: [pending, approved, rejected]
+            requested_at:
+              type: string
+              format: date-time
+
+    DeviceResetReceipt:
+      type: object
+      required: [request_id, status]
+      properties:
+        request_id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+
+    SupportReceipt:
+      type: object
+      required: [ticket_id, status]
+      properties:
+        ticket_id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+
+    AppVersion:
+      type: object
+      description: Proposed shape; read as a free-form object today.
+      properties:
+        latest_version:
+          type: string
+          examples: ['1.4.0']
+        minimum_version:
+          type: string
+          description: Builds below this must be blocked by the update-required screen.
+        update_required:
+          type: boolean
+        store_url:
+          type: string
+          format: uri
+        release_notes:
+          type: [string, 'null']
+
+  responses:
+    Unauthorized:
+      description: |
+        Missing, expired or revoked token. The client clears the stored token
+        and expires the session — never use 401 for "authenticated but not
+        entitled".
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated but not permitted (no active entitlement, wrong device, level not reached). Keeps the session alive.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Unknown resource.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Laravel validation failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: The given data was invalid.
+            errors:
+              password: [The password must be at least 8 characters.]
+    RateLimited:
+      description: Throttled.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PayloadTooLarge:
+      description: Uploaded file exceeds the limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedMediaType:
+      description: Uploaded file type is not accepted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

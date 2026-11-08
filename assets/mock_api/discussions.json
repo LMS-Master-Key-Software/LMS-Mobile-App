@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "id": "dsc_1",
+      "title": "Study plan for the module exam",
+      "body": "How are you all splitting the two lectures before the exam?",
+      "author_name": "Mahmoud A.",
+      "moderation_status": "approved",
+      "created_at": "2026-11-01T09:00:00Z",
+      "replies_count": 2,
+      "is_mine": false,
+      "resolved": false,
+      "replies": []
+    },
+    {
+      "id": "dsc_2",
+      "title": "Infection control checklist",
+      "body": "Sharing the checklist I built from lecture 2 — corrections welcome.",
+      "author_name": "Kareem Emad",
+      "moderation_status": "approved",
+      "created_at": "2026-11-04T17:20:00Z",
+      "replies_count": 0,
+      "is_mine": true,
+      "resolved": true,
+      "replies": []
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 2 }
+}

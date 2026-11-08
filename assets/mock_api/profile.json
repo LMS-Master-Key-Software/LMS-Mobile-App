@@ -1,0 +1,15 @@
+{
+  "data": {
+    "id": "cand_1042",
+    "name": "Kareem Emad",
+    "email": "kareem@example.com",
+    "profile_complete": false,
+    "phone": "+201234567890",
+    "address": null,
+    "country": null,
+    "city": null,
+    "education": "BDS, 2024",
+    "photo_url": null,
+    "assigned_level_id": "lvl_1"
+  }
+}

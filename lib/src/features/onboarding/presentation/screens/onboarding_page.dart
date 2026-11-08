@@ -77,7 +77,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Future<void> _next() async {
     if (_isLast) {
-      await _exit(AppRoutes.signup);
+      await _exit(AppRoutes.login);
       return;
     }
     final next = _index + 1;
@@ -132,7 +132,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         if (!didPop && _index > 0) _previous();
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF7FBFE),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         body: _OnboardingBackdrop(
           child: SafeArea(
             child: Column(
@@ -256,7 +256,7 @@ class _Slide extends StatelessWidget {
                           data.titleKey.tr(),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.headlineMedium?.copyWith(
-                            color: const Color(0xFF10233F),
+                            color: theme.colorScheme.onSurface,
                             fontWeight: FontWeight.w800,
                             height: 1.14,
                             letterSpacing: -0.7,
@@ -270,7 +270,7 @@ class _Slide extends StatelessWidget {
                           data.bodyKey.tr(),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyLarge?.copyWith(
-                            color: const Color(0xFF5B708B),
+                            color: theme.colorScheme.onSurfaceVariant,
                             height: 1.52,
                           ),
                         ),
@@ -339,7 +339,7 @@ class _TopBar extends StatelessWidget {
               key: const Key('onboarding-skip'),
               onPressed: onSkip,
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF52708F),
+                foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
                 textStyle: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -386,7 +386,7 @@ class _CircleAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const CircleBorder(),
       elevation: 0,
       child: InkWell(
@@ -397,11 +397,14 @@ class _CircleAction extends StatelessWidget {
           height: 42,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFE2EDF7)),
+            border:
+                Border.all(color: Theme.of(context).colorScheme.outlineVariant),
           ),
           child: Tooltip(
             message: tooltip,
-            child: Icon(icon, size: 19, color: const Color(0xFF315374)),
+            child: Icon(icon,
+                size: 19,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         ),
       ),
@@ -432,7 +435,7 @@ class _BottomPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = replay
         ? (isLast ? 'onboarding.done'.tr() : 'onboarding.next'.tr())
-        : (isLast ? 'onboarding.get_started'.tr() : 'onboarding.next'.tr());
+        : (isLast ? 'auth.sign_in'.tr() : 'onboarding.next'.tr());
     final forward = Directionality.of(context) == TextDirection.rtl
         ? Icons.arrow_back_rounded
         : Icons.arrow_forward_rounded;
@@ -469,8 +472,10 @@ class _BottomPanel extends StatelessWidget {
                           children: [
                             Text(
                               'onboarding.already_account'.tr(),
-                              style: const TextStyle(
-                                color: Color(0xFF6A8098),
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                                 fontSize: 13.5,
                               ),
                             ),
@@ -478,7 +483,8 @@ class _BottomPanel extends StatelessWidget {
                               key: const Key('onboarding-sign-in'),
                               onPressed: busy ? null : onSignIn,
                               style: TextButton.styleFrom(
-                                foregroundColor: const Color(0xFF3787FF),
+                                foregroundColor:
+                                    Theme.of(context).colorScheme.primary,
                                 textStyle: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 13.5,
@@ -525,14 +531,16 @@ class _PageIndicator extends StatelessWidget {
               height: 8,
               decoration: BoxDecoration(
                 color: item == index
-                    ? const Color(0xFF3787FF)
-                    : const Color(0xFFB8D5EA),
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.outlineVariant,
                 borderRadius: BorderRadius.circular(99),
                 boxShadow: item == index
                     ? [
                         BoxShadow(
-                          color:
-                              const Color(0xFF3787FF).withValues(alpha: 0.28),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.28),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -556,7 +564,7 @@ class _Eyebrow extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFE9F4FD),
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Padding(
@@ -568,7 +576,7 @@ class _Eyebrow extends StatelessWidget {
               width: 6,
               height: 6,
               decoration: const BoxDecoration(
-                color: Color(0xFFFF9D42),
+                color: Color(0xFFF0CA68),
                 shape: BoxShape.circle,
               ),
             ),
@@ -578,8 +586,8 @@ class _Eyebrow extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFF52708F),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
@@ -624,7 +632,10 @@ class _PrimaryCta extends StatelessWidget {
             boxShadow: enabled
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF3787FF).withValues(alpha: 0.28),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.28),
                       blurRadius: 22,
                       offset: const Offset(0, 9),
                     ),
@@ -639,7 +650,7 @@ class _PrimaryCta extends StatelessWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
-                  colors: [Color(0xFF3787FF), Color(0xFF5BA2FF)],
+                  colors: [Color(0xFF450E20), Color(0xFF6E1B35)],
                 ),
               ),
               child: InkWell(
@@ -715,13 +726,25 @@ class _OnboardingBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, Color(0xFFF7FBFE), Color(0xFFEAF5FC)],
-          stops: [0, 0.48, 1],
+          colors: isDark
+              ? [
+                  colors.surface,
+                  colors.surfaceContainerLow,
+                  colors.surfaceContainer
+                ]
+              : [
+                  colors.surface,
+                  colors.surfaceContainer,
+                  colors.surfaceContainerHigh
+                ],
+          stops: const [0, 0.48, 1],
         ),
       ),
       child: Stack(
@@ -735,7 +758,10 @@ class _OnboardingBackdrop extends StatelessWidget {
               height: 320,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFD8ECFA).withValues(alpha: 0.52),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primaryContainer
+                    .withValues(alpha: 0.52),
               ),
             ),
           ),
@@ -747,7 +773,10 @@ class _OnboardingBackdrop extends StatelessWidget {
               height: 190,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF3787FF).withValues(alpha: 0.035),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.045),
               ),
             ),
           ),
@@ -758,7 +787,7 @@ class _OnboardingBackdrop extends StatelessWidget {
               width: 7,
               height: 7,
               decoration: BoxDecoration(
-                color: const Color(0xFFFF9D42).withValues(alpha: 0.55),
+                color: const Color(0xFFF0CA68).withValues(alpha: 0.55),
                 shape: BoxShape.circle,
               ),
             ),
@@ -770,7 +799,10 @@ class _OnboardingBackdrop extends StatelessWidget {
               width: 5,
               height: 5,
               decoration: BoxDecoration(
-                color: const Color(0xFF3787FF).withValues(alpha: 0.23),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.23),
                 shape: BoxShape.circle,
               ),
             ),

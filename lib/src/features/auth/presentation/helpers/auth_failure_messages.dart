@@ -13,13 +13,21 @@ String authFailureMessage(Failure failure, AuthOperation operation) {
     NetworkFailure() => 'auth.error_network'.tr(),
     TimeoutFailure() => 'auth.error_timeout'.tr(),
     RateLimitFailure() => 'auth.error_rate_limit'.tr(),
-    ForbiddenFailure() => 'auth.error_forbidden'.tr(),
+    // The API sends an actionable reason on 403; show it rather than a
+    // generic line.
+    ForbiddenFailure(:final message) ||
+    PasswordChangeRequiredFailure(:final message) =>
+      message.trim().isEmpty ? 'auth.error_forbidden'.tr() : message.trim(),
     BadRequestFailure() ||
     NotFoundFailure() ||
     ConflictFailure() ||
     PayloadTooLargeFailure() ||
     UnsupportedMediaTypeFailure() =>
       'auth.error_generic'.tr(),
+    // Login: the server explains why the credentials were rejected.
+    UnauthorizedFailure(:final message)
+        when operation == AuthOperation.login && message.trim().isNotEmpty =>
+      message.trim(),
     UnauthorizedFailure() => _unauthorizedMessage(operation),
     ValidationFailure(:final message)
         when operation == AuthOperation.verifyEmail &&
@@ -41,7 +49,6 @@ String _unauthorizedMessage(AuthOperation operation) {
     AuthOperation.verifyEmail => 'auth.error_unauthorized'.tr(),
     AuthOperation.resetPassword => 'auth.invalid_reset_token'.tr(),
     AuthOperation.changePassword => 'auth.current_password_incorrect'.tr(),
-    AuthOperation.signup ||
     AuthOperation.forgotPassword ||
     AuthOperation.resendVerification ||
     AuthOperation.updateProfile =>

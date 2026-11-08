@@ -22,8 +22,7 @@ class DentalHomeTab extends StatelessWidget {
             (module) => module.lectures.any((lecture) => lecture.id == id)))
         .toList();
     return _Tab('dental.dashboard', [
-      if (s.backendRequest is RequestLoading)
-        const MedicalPanel(child: Center(child: CircularProgressIndicator())),
+      if (s.backendRequest is RequestLoading) const _TabSkeleton(),
       if (s.backendRequest case RequestFailure(:final failure))
         MedicalEmpty(
           icon: Icons.cloud_off_outlined,
@@ -39,15 +38,7 @@ class DentalHomeTab extends StatelessWidget {
           style: context.textTheme.titleLarge),
       if (!s.localContentEnabled)
         MedicalPanel(child: Text('dental.courseApiUnavailable'.tr())),
-      _Link('dental.verificationStatus', 'verificationStatus',
-          Icons.verified_user_outlined,
-          subtitle: _status(s.status).tr()),
-      _Link('dental.myLevel', 'myLevel', Icons.layers_outlined,
-          subtitle: s.level == null
-              ? 'dental.notAssigned'.tr()
-              : '${'dental.level'.tr()} ${s.level}'),
       if (ready) ...[
-        _Progress(s.level!),
         MedicalHeading('dental.continueLearning'.tr()),
         if (recent.isEmpty)
           Text(activeModules.isEmpty
@@ -74,17 +65,8 @@ class DentalHomeTab extends StatelessWidget {
             title: _accessTitle(s).tr(),
             message: _accessMessage(s).tr(),
             action: AppButton(
-                label: s.status == VerificationStatus.unregistered
-                    ? 'dental.beginDemo'.tr()
-                    : 'dental.verificationStatus'.tr(),
-                onPressed: () => context.pushNamed(
-                    s.status == VerificationStatus.unregistered
-                        ? 'candidateWelcome'
-                        : 'verificationStatus'))),
-      const _Link('dental.announcements', 'dentalAnnouncements',
-          Icons.campaign_outlined),
-      const _Link(
-          'dental.notifications', 'notifications', Icons.notifications_none),
+                label: 'mvp.help_support'.tr(),
+                onPressed: () => context.pushNamed('helpSupport'))),
     ]);
   }
 }
@@ -119,8 +101,8 @@ class DentalLevelTab extends StatelessWidget {
             title: _accessTitle(s).tr(),
             message: _accessMessage(s).tr(),
             action: AppButton(
-                label: 'dental.verificationStatus'.tr(),
-                onPressed: () => context.pushNamed('verificationStatus')))
+                label: 'mvp.help_support'.tr(),
+                onPressed: () => context.pushNamed('helpSupport')))
       else ...[
         MedicalPanel(
             child:
@@ -128,7 +110,6 @@ class DentalLevelTab extends StatelessWidget {
           MedicalHeading('${'dental.level'.tr()} $level'),
           Text('dental.assignedLevelHint'.tr())
         ])),
-        _Progress(level),
         for (final m in DentalCatalog.modules.where((m) => m.level == level))
           _Link(m.title, 'dentalModule', Icons.menu_book_outlined,
               localizedTitle: false,
@@ -155,10 +136,16 @@ class DentalLearningTab extends StatelessWidget {
             title: _accessTitle(s).tr(),
             message: _accessMessage(s).tr(),
             action: AppButton(
-                label: 'dental.verificationStatus'.tr(),
-                onPressed: () => context.pushNamed('verificationStatus')))
+                label: 'mvp.help_support'.tr(),
+                onPressed: () => context.pushNamed('helpSupport')))
       else ...[
-        _Progress(level),
+        MedicalHeading('${'dental.level'.tr()} $level'),
+        for (final module
+            in DentalCatalog.modules.where((m) => m.level == level))
+          _Link(module.title, 'dentalModule', Icons.menu_book_outlined,
+              localizedTitle: false,
+              subtitle: _courseStatus(s, module).tr(),
+              params: {'id': module.id}),
         if (!DentalCatalog.modules.any(s.canAccessCourse))
           MedicalPanel(child: Text('dental.noActiveCourses'.tr())),
         MedicalHeading('dental.recentLectures'.tr()),
@@ -170,9 +157,6 @@ class DentalLearningTab extends StatelessWidget {
             _Lecture(id),
         const _Link('dental.learningHistory', 'dentalLearningHistory',
             Icons.history_outlined),
-        MedicalHeading('dental.completedLectures'.tr()),
-        Text(
-            '${s.completed.where((id) => _canViewLecture(s, id)).length} ${'dental.completed'.tr()}'),
         MedicalHeading('dental.quizAttempts'.tr()),
         if (s.quizAttempts.isEmpty)
           Text('dental.noQuizAttempts'.tr())
@@ -205,9 +189,7 @@ class DentalDiscussionsTab extends StatelessWidget {
       return _Tab('dental.discussions', [
         Text('dental.localDiscussionNotice'.tr()),
         switch (request) {
-          RequestInitial() ||
-          RequestLoading() =>
-            const Center(child: CircularProgressIndicator()),
+          RequestInitial() || RequestLoading() => const _TabSkeleton(),
           RequestFailure(:final failure) => _RemoteTabError(
               failure: failure,
               retry: () => context.read<CandidateApiCubit>().loadMyCourses(),
@@ -278,9 +260,7 @@ class _RemoteHomeCoursesState extends State<_RemoteHomeCourses> {
     };
     return _Tab(widget.level == null ? 'mvp.my_learning' : 'dental.myLevel', [
       switch (request) {
-        RequestInitial() ||
-        RequestLoading() =>
-          const Center(child: CircularProgressIndicator()),
+        RequestInitial() || RequestLoading() => const _TabSkeleton(),
         RequestFailure(:final failure) => _RemoteTabError(
             failure: failure,
             retry: () => context.read<CandidateApiCubit>().loadMyCourses(),
@@ -360,13 +340,8 @@ class DentalProfileTab extends StatelessWidget {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         MedicalHeading(s.name.isEmpty ? 'medical.guest_student'.tr() : s.name),
         if (s.email.isNotEmpty) Text(s.email),
-        Text(_status(s.status).tr())
       ])),
-      const _Link('dental.edit', 'candidateProfile', Icons.edit_outlined),
-      const _Link('dental.verificationStatus', 'verificationStatus',
-          Icons.verified_user_outlined),
-      const _Link('dental.documentVerification', 'documentVerification',
-          Icons.upload_file_outlined),
+      const _Link('dental.edit', 'editProfile', Icons.edit_outlined),
       const _Link('dental.myLevel', 'myLevel', Icons.layers_outlined),
       const _Link(
           'dental.deviceInfo', 'deviceInfo', Icons.phonelink_lock_outlined),
@@ -391,8 +366,8 @@ class _Tab extends StatelessWidget {
               style: context.textTheme.headlineSmall
                   ?.copyWith(fontWeight: FontWeight.w700)),
           SizedBox(height: AppSpacing.lg),
-          for (final child in children) ...[
-            child,
+          for (var index = 0; index < children.length; index++) ...[
+            StaggeredEntrance(index: index, child: children[index]),
             SizedBox(height: AppSpacing.md)
           ]
         ],
@@ -409,14 +384,16 @@ class _Link extends StatelessWidget {
   final Map<String, String>? params;
   final bool localizedTitle;
   @override
-  Widget build(BuildContext context) => MedicalPanel(
-          child: AppListTile(
-        title: localizedTitle ? title.tr() : title,
-        subtitle: subtitle,
-        leading: Icon(icon, color: context.colors.primary),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.pushNamed(route, pathParameters: params ?? {}),
-      ));
+  Widget build(BuildContext context) => PressableScale(
+        child: MedicalPanel(
+            child: AppListTile(
+          title: localizedTitle ? title.tr() : title,
+          subtitle: subtitle,
+          leading: Icon(icon, color: context.colors.primary),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.pushNamed(route, pathParameters: params ?? {}),
+        )),
+      );
 }
 
 class _Lecture extends StatelessWidget {
@@ -441,29 +418,42 @@ class _Lecture extends StatelessWidget {
   }
 }
 
-class _Progress extends StatelessWidget {
-  const _Progress(this.level);
-  final int level;
+class _TabSkeleton extends StatelessWidget {
+  const _TabSkeleton();
+
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<CandidateCubit>().state;
-    final lectures = DentalCatalog.modules
-        .where((m) => m.level == level && s.canAccessCourse(m))
-        .expand((m) => m.lectures)
-        .toList();
-    final done = lectures.where((l) => s.completed.contains(l.id)).length;
-    return MedicalPanel(
-        child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        MedicalHeading('dental.learningProgress'.tr()),
-        SizedBox(height: AppSpacing.sm),
-        LinearProgressIndicator(
-            value: lectures.isEmpty ? 0 : done / lectures.length),
-        SizedBox(height: AppSpacing.sm),
-        Text('$done / ${lectures.length} ${'dental.completed'.tr()}')
-      ],
-    ));
+    final color = context.colors.surfaceContainerHighest;
+    Widget bar(double width, double height) => Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(8),
+          ),
+        );
+    return AppSkeleton(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var index = 0; index < 3; index++) ...[
+            MedicalPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  bar(double.infinity, 14),
+                  SizedBox(height: AppSpacing.sm),
+                  bar(190, 11),
+                  SizedBox(height: AppSpacing.xs),
+                  bar(120, 10),
+                ],
+              ),
+            ),
+            SizedBox(height: AppSpacing.md),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -485,17 +475,6 @@ String _courseStatus(CandidateState state, DentalModule module) {
     _ => 'dental.courseLocked',
   };
 }
-
-String _status(VerificationStatus status) => switch (status) {
-      VerificationStatus.unregistered => 'dental.notRegistered',
-      VerificationStatus.profileIncomplete => 'dental.profileIncomplete',
-      VerificationStatus.notSubmitted => 'dental.notSubmitted',
-      VerificationStatus.uploading => 'dental.uploading',
-      VerificationStatus.pending => 'dental.pending',
-      VerificationStatus.approved => 'dental.approved',
-      VerificationStatus.rejected => 'dental.rejected',
-      VerificationStatus.blocked => 'dental.blocked',
-    };
 
 String _accessTitle(CandidateState s) {
   if (s.device == DeviceStatus.mismatch ||

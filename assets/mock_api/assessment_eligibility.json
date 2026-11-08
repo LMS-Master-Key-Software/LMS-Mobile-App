@@ -1,0 +1,22 @@
+{
+  "data": {
+    "eligible": true,
+    "reason": null,
+    "attempts_used": 1,
+    "attempts_allowed": 3,
+    "pass_score": 70,
+    "question_count": 2,
+    "time_limit_minutes": 15,
+    "next_attempt_at": null,
+    "last_result": {
+      "attempt_id": "att_prev_1",
+      "score": 1,
+      "total": 2,
+      "passed": false,
+      "pass_score": 70,
+      "submitted_at": "2026-11-03T14:10:00Z",
+      "answers": [],
+      "certificate_id": null
+    }
+  }
+}

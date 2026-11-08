@@ -1,0 +1,13 @@
+{
+  "data": {
+    "provider": "youtube",
+    "video_id": "dQw4w9WgXcQ",
+    "expires_at": "2026-11-05T10:05:00Z",
+    "resume_seconds": 184,
+    "session_id": "pbs_01JBX7TQ9K",
+    "completion_policy": {
+      "minimum_watched_ratio": 0.9,
+      "allow_seeking": false
+    }
+  }
+}

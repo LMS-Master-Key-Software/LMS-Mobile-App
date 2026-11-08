@@ -1,7 +1,6 @@
 import 'package:cources/src/features/auth/presentation/providers/auth_bloc.dart';
 import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/auth/presentation/screens/login_screen.dart';
-import 'package:cources/src/features/auth/presentation/screens/signup_screen.dart';
 import 'package:cources/src/routing/app_routes.dart';
 import 'package:cources/src/theme/theme.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -68,10 +67,6 @@ GoRouter _router({required String initialLocation}) {
         builder: (context, state) => const LoginScreen(),
       ),
       GoRoute(
-        path: AppRoutes.signup,
-        builder: (context, state) => const SignupScreen(),
-      ),
-      GoRoute(
         path: AppRoutes.forgotPassword,
         builder: (context, state) => const Scaffold(body: Text('forgot')),
       ),
@@ -122,8 +117,7 @@ Future<GoRouter> _pump(
   );
   await tester.pumpAndSettle();
   for (var attempt = 0; attempt < 20; attempt++) {
-    if (find.byType(LoginScreen).evaluate().isNotEmpty ||
-        find.byType(SignupScreen).evaluate().isNotEmpty) {
+    if (find.byType(LoginScreen).evaluate().isNotEmpty) {
       break;
     }
     await tester
@@ -142,23 +136,14 @@ void main() {
 
     final router = await _pump(
       tester,
-      initialLocation: AppRoutes.signup,
+      initialLocation: AppRoutes.login,
       repository: FakeAuthRepository(),
       textScale: 1.6,
       viewInsets: const EdgeInsets.only(bottom: 280),
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(SignupScreen), findsOneWidget);
-
-    await tester.dragUntilVisible(
-      find.byKey(const Key('signup-submit')),
-      find.byType(SingleChildScrollView),
-      const Offset(0, -220),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('signup-submit')), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     router.go('${AppRoutes.login}?session=expired&from=%2Fprofile%2Fsettings');
@@ -173,7 +158,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('signup stays readable in Arabic on a compact layout',
+  testWidgets('login stays readable in Arabic on a compact layout',
       (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
@@ -182,15 +167,15 @@ void main() {
 
     await _pump(
       tester,
-      initialLocation: AppRoutes.signup,
+      initialLocation: AppRoutes.login,
       repository: FakeAuthRepository(),
       textScale: 1.6,
       viewInsets: const EdgeInsets.only(bottom: 280),
       locale: const Locale('ar'),
     );
 
-    expect(find.text('إنشاء حساب'), findsWidgets);
-    expect(find.byKey(const Key('signup-submit')), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byKey(const Key('login-submit')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

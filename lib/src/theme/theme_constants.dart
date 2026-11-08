@@ -10,6 +10,7 @@
 /// ```
 library;
 
+export 'brand_colors.dart';
 export 'app_spacing.dart';
 export 'app_borders.dart';
 export 'app_shadows.dart';

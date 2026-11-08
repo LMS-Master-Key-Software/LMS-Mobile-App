@@ -61,7 +61,7 @@ class CommonImage extends StatelessWidget {
         fit: fit,
         color: color,
         errorBuilder: (context, error, stackTrace) =>
-            errorWidget ?? _buildDefaultErrorWidget(),
+            errorWidget ?? _buildDefaultErrorWidget(context),
       );
     }
 
@@ -75,14 +75,14 @@ class CommonImage extends StatelessWidget {
     return image;
   }
 
-  Widget _buildDefaultErrorWidget() {
+  Widget _buildDefaultErrorWidget(BuildContext context) {
     return Container(
       width: width,
       height: height,
-      color: Colors.grey[200],
-      child: const Icon(
+      color: context.colors.surfaceContainerHigh,
+      child: Icon(
         FlutterRemix.image_line,
-        color: Colors.grey,
+        color: context.colors.onSurfaceVariant,
       ),
     );
   }

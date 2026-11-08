@@ -1,4 +1,5 @@
 import '../../imports/imports.dart';
+import '../../features/auth/data/datasources/laravel_auth_data_source.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/providers/auth_bloc.dart';
@@ -21,6 +22,26 @@ import '../../features/dental/domain/repositories/candidate_backend_repository.d
 import '../../services/api/backend_api_client.dart';
 import '../../services/api/api_runtime.dart';
 import '../../services/api/candidate_api_gateway.dart';
+import '../../services/mock/mock_api.dart';
+import '../../features/dental/domain/repositories/academy_repositories.dart';
+import '../../features/dental/data/repositories/api_academy_repositories.dart';
+import '../../features/dental/data/repositories/mock_academy_repositories.dart';
+import '../../features/dental/presentation/bloc/account_setup_cubit.dart';
+import '../../features/dental/presentation/bloc/my_learning_cubit.dart';
+import '../../features/dental/presentation/bloc/lecture_attachments_cubit.dart';
+import '../../features/dental/presentation/bloc/comments_cubit.dart';
+import '../../features/dental/presentation/bloc/discussions_cubit.dart';
+import '../../features/dental/presentation/bloc/assessment_cubit.dart';
+import '../../features/dental/presentation/bloc/certificates_cubit.dart';
+import '../../features/dental/presentation/bloc/notifications_cubit.dart';
+import '../../features/dental/presentation/bloc/device_session_cubit.dart';
+
+/// True when the app should read fixtures instead of calling the API.
+///
+/// `ApiRuntime` already refuses mock mode in release builds, and [MockApi]
+/// fails closed as a second guard.
+bool _mock(BuildContext context) =>
+    AppConfig.apiRuntime.mode == ApiRuntimeMode.mock;
 
 /// A wrapper to initialize the chosen State Management library.
 class StateWrapper extends StatelessWidget {
@@ -38,7 +59,12 @@ class StateWrapper extends StatelessWidget {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<AuthRepository>(
-            create: (_) => authRepository ?? AuthRepositoryImpl()),
+          // Sign-in is Laravel only. Firebase Auth is no longer part of the
+          // login or session flow.
+          create: (_) =>
+              authRepository ??
+              AuthRepositoryImpl(remoteDataSource: LaravelAuthDataSource()),
+        ),
         RepositoryProvider<BackendApiClient>(create: (_) => BackendApiClient()),
         RepositoryProvider<CandidateApiGateway>(
             create: (context) =>
@@ -52,6 +78,56 @@ class StateWrapper extends StatelessWidget {
               ? const DemoAccountRequestsRepository()
               : ApiAccountRequestsRepository(
                   context.read<CandidateApiGateway>()),
+        ),
+        // Features built against the proposed contract. Mock implementations
+        // serve `assets/mock_api/*.json`; swapping to Laravel is a config
+        // change (API_MODE/API_BASE_URL), not a code change.
+        RepositoryProvider<MockApi>(create: (_) => MockApi()),
+        RepositoryProvider<AccountRepository>(
+          create: (context) => _mock(context)
+              ? MockAccountRepository(context.read<MockApi>())
+              : ApiAccountRepository(context.read<BackendApiClient>()),
+        ),
+        RepositoryProvider<LearningCatalogRepository>(
+          create: (context) => _mock(context)
+              ? MockLearningCatalogRepository(context.read<MockApi>())
+              : ApiLearningCatalogRepository(context.read<BackendApiClient>()),
+        ),
+        RepositoryProvider<LectureAttachmentsRepository>(
+          create: (context) => _mock(context)
+              ? MockLectureAttachmentsRepository(context.read<MockApi>())
+              : ApiLectureAttachmentsRepository(
+                  context.read<BackendApiClient>()),
+        ),
+        RepositoryProvider<CommentsRepository>(
+          create: (context) => _mock(context)
+              ? MockCommentsRepository(context.read<MockApi>())
+              : ApiCommentsRepository(context.read<BackendApiClient>()),
+        ),
+        RepositoryProvider<DiscussionsRepository>(
+          create: (context) => _mock(context)
+              ? MockDiscussionsRepository(context.read<MockApi>())
+              : ApiDiscussionsRepository(context.read<BackendApiClient>()),
+        ),
+        RepositoryProvider<AssessmentsRepository>(
+          create: (context) => _mock(context)
+              ? MockAssessmentsRepository(context.read<MockApi>())
+              : ApiAssessmentsRepository(context.read<BackendApiClient>()),
+        ),
+        RepositoryProvider<CertificatesRepository>(
+          create: (context) => _mock(context)
+              ? MockCertificatesRepository(context.read<MockApi>())
+              : ApiCertificatesRepository(context.read<BackendApiClient>()),
+        ),
+        RepositoryProvider<NotificationsRepository>(
+          create: (context) => _mock(context)
+              ? MockNotificationsRepository(context.read<MockApi>())
+              : ApiNotificationsRepository(context.read<BackendApiClient>()),
+        ),
+        RepositoryProvider<DeviceRepository>(
+          create: (context) => _mock(context)
+              ? MockDeviceRepository(context.read<MockApi>())
+              : ApiDeviceRepository(context.read<BackendApiClient>()),
         ),
       ],
       child: MultiBlocProvider(
@@ -93,6 +169,42 @@ class StateWrapper extends StatelessWidget {
               create: (context) => NotificationPreferencesCubit(
                   gateway: context.read<CandidateApiGateway>(),
                   mode: AppConfig.apiRuntime.mode)),
+          BlocProvider<AccountSetupCubit>(
+            create: (context) =>
+                AccountSetupCubit(context.read<AccountRepository>()),
+          ),
+          BlocProvider<MyLearningCubit>(
+            create: (context) =>
+                MyLearningCubit(context.read<LearningCatalogRepository>()),
+          ),
+          BlocProvider<LectureAttachmentsCubit>(
+            create: (context) => LectureAttachmentsCubit(
+                context.read<LectureAttachmentsRepository>()),
+          ),
+          BlocProvider<CommentsCubit>(
+            create: (context) =>
+                CommentsCubit(context.read<CommentsRepository>()),
+          ),
+          BlocProvider<DiscussionsCubit>(
+            create: (context) =>
+                DiscussionsCubit(context.read<DiscussionsRepository>()),
+          ),
+          BlocProvider<AssessmentCubit>(
+            create: (context) =>
+                AssessmentCubit(context.read<AssessmentsRepository>()),
+          ),
+          BlocProvider<CertificatesCubit>(
+            create: (context) =>
+                CertificatesCubit(context.read<CertificatesRepository>()),
+          ),
+          BlocProvider<NotificationsCubit>(
+            create: (context) =>
+                NotificationsCubit(context.read<NotificationsRepository>()),
+          ),
+          BlocProvider<DeviceSessionCubit>(
+            create: (context) =>
+                DeviceSessionCubit(context.read<DeviceRepository>()),
+          ),
         ],
         child: BlocListener<SessionBloc, SessionState>(
           listenWhen: (previous, current) =>

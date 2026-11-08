@@ -157,7 +157,9 @@ You chose to structure your APIs using **Custom Backend**.
 
 Set `API_BASE_URL` in `.env`; it is read by `lib/src/config/app_config.dart`. Do not commit production values.
 
-The active sign-in path uses Firebase Auth (`FirebaseAuthDataSource`); Firebase owns session persistence and sign-out. Candidate API requests use the Firebase ID token plus `X-Device-Id` and `X-Device-Platform`. The custom Dio `/auth/*` service remains in source but is not selected by active dependency injection. The candidate API must verify Firebase ID tokens and enforce approval, single-device binding and **individual course entitlements** server-side. Proposed paths and blocked integrations are listed in [docs/MASTER_BACKEND_API_SPEC.md](docs/MASTER_BACKEND_API_SPEC.md).
+When `API_MODE=real` and a valid HTTPS `API_BASE_URL` is configured, auth uses the Laravel API (`LaravelAuthDataSource`): `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me`, and `POST /v1/auth/initial-password` (mapped to the in-app change-password flow). The bearer token is stored in secure storage and attached as `Authorization: Bearer <token>` plus `X-Device-Id` / `X-Device-Platform`.
+
+If the API is not configured, development/demo mode falls back to Firebase Auth. Candidate course/content endpoints remain proposed and are not implemented by the connected backend; see the final integration report for the current blocker list.
 
 ---
 

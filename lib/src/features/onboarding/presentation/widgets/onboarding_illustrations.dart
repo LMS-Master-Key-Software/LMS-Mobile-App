@@ -61,18 +61,23 @@ class _MentorVisual extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: const RadialGradient(
                 center: Alignment(-0.18, -0.3),
-                colors: [Color(0xFFF8FCFF), Color(0xFFDCEEFF)],
+                colors: [Color(0xFFFFFDF7), Color(0xFFF5E9ED)],
               ),
               border: Border.all(color: Colors.white, width: 8),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF3787FF).withValues(alpha: 0.08),
+                  color: const Color(0xFF450E20).withValues(alpha: 0.08),
                   blurRadius: 46,
                   offset: const Offset(0, 18),
                 ),
               ],
             ),
           ),
+        ),
+        const Positioned(
+          left: 167,
+          bottom: 61,
+          child: _DoctorFigure(),
         ),
         const _FloatingCard(
           left: 14,
@@ -81,16 +86,16 @@ class _MentorVisual extends StatelessWidget {
           width: 128,
           icon: Icons.school_outlined,
           labelKey: 'onboarding.expert_led',
-          accent: Color(0xFF3787FF),
+          accent: Color(0xFF450E20),
         ),
         const _FloatingCard(
           right: 6,
-          top: 132,
+          top: 168,
           rotate: 0.07,
           width: 120,
           icon: Icons.play_arrow_rounded,
           labelKey: 'onboarding.lectures',
-          accent: Color(0xFFFF9D42),
+          accent: Color(0xFFF0CA68),
           filledIcon: true,
         ),
         Positioned(
@@ -103,10 +108,10 @@ class _MentorVisual extends StatelessWidget {
               color: Colors.white,
               shape: BoxShape.circle,
               boxShadow: _softShadow,
-              border: Border.all(color: const Color(0xFFE4EFF9)),
+              border: Border.all(color: const Color(0xFFE9E1E2)),
             ),
             child: const Center(
-              child: ToothGlyph(size: 30, color: Color(0xFF3787FF)),
+              child: ToothGlyph(size: 30, color: Color(0xFF450E20)),
             ),
           ),
         ),
@@ -116,8 +121,8 @@ class _MentorVisual extends StatelessWidget {
           child: _GlassPill(
             icon: Icons.biotech_outlined,
             label: 'onboarding.clinical'.tr(),
-            background: const Color(0xFFFFF3E6),
-            foreground: const Color(0xFFC46B18),
+            background: const Color(0xFFFFF8E8),
+            foreground: const Color(0xFF8A5A00),
           ),
         ),
         Positioned(
@@ -127,7 +132,7 @@ class _MentorVisual extends StatelessWidget {
             icon: Icons.auto_awesome_rounded,
             label: 'onboarding.focused'.tr(),
             background: Colors.white,
-            foreground: const Color(0xFF3787FF),
+            foreground: const Color(0xFF450E20),
           ),
         ),
         Positioned(
@@ -137,22 +142,17 @@ class _MentorVisual extends StatelessWidget {
             width: 100,
             height: 12,
             decoration: BoxDecoration(
-              color: const Color(0xFF3787FF).withValues(alpha: 0.10),
+              color: const Color(0xFF450E20).withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(99),
             ),
           ),
-        ),
-        const Positioned(
-          left: 167,
-          bottom: 61,
-          child: _DoctorFigure(),
         ),
         Positioned(
           left: 58,
           top: 202,
           child: _Sparkle(
             size: 18,
-            color: const Color(0xFFFF9D42).withValues(alpha: 0.8),
+            color: const Color(0xFFF0CA68).withValues(alpha: 0.8),
           ),
         ),
       ],
@@ -180,13 +180,13 @@ class _DoctorFigure extends StatelessWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.white, Color(0xFFF2F8FE)],
+                  colors: [Colors.white, Color(0xFFFFFDF7)],
                 ),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(66),
                   bottom: Radius.circular(24),
                 ),
-                border: Border.all(color: const Color(0xFFDCEAF7), width: 1.5),
+                border: Border.all(color: const Color(0xFFF0E7D8), width: 1.5),
                 boxShadow: _softShadow,
               ),
             ),
@@ -198,7 +198,7 @@ class _DoctorFigure extends StatelessWidget {
               height: 82,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFF62AAFF), Color(0xFF3787FF)],
+                  colors: [Color(0xFF6E1B35), Color(0xFF450E20)],
                 ),
                 borderRadius: BorderRadius.vertical(
                   top: Radius.circular(28),
@@ -233,7 +233,7 @@ class _DoctorFigure extends StatelessWidget {
               width: 76,
               height: 45,
               decoration: const BoxDecoration(
-                color: Color(0xFF142D4E),
+                color: Color(0xFF450E20),
                 borderRadius: BorderRadius.vertical(
                   top: Radius.circular(42),
                   bottom: Radius.circular(22),
@@ -248,7 +248,7 @@ class _DoctorFigure extends StatelessWidget {
               width: 13,
               height: 34,
               decoration: const BoxDecoration(
-                color: Color(0xFF142D4E),
+                color: Color(0xFF450E20),
                 borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
             ),
@@ -260,7 +260,7 @@ class _DoctorFigure extends StatelessWidget {
               width: 13,
               height: 34,
               decoration: const BoxDecoration(
-                color: Color(0xFF142D4E),
+                color: Color(0xFF450E20),
                 borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
             ),
@@ -274,7 +274,7 @@ class _DoctorFigure extends StatelessWidget {
                 width: 47,
                 height: 40,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF23456F),
+                  color: Color(0xFF450E20),
                   borderRadius: BorderRadius.all(Radius.circular(30)),
                 ),
               ),
@@ -287,9 +287,9 @@ class _DoctorFigure extends StatelessWidget {
               width: 26,
               height: 34,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF4E8),
+                color: const Color(0xFFFFF8E8),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFFFD5A8)),
+                border: Border.all(color: const Color(0xFFF0CA68)),
               ),
             ),
           ),
@@ -300,7 +300,7 @@ class _DoctorFigure extends StatelessWidget {
               width: 10,
               height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFFFF9D42),
+                color: const Color(0xFFF0CA68),
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
@@ -339,7 +339,7 @@ class _ProtectedLearningVisual extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFF7FBFF), Color(0xFFDCEEFF)],
+                colors: [Color(0xFFF7FBFF), Color(0xFFF5E9ED)],
               ),
             ),
           ),
@@ -359,7 +359,7 @@ class _ProtectedLearningVisual extends StatelessWidget {
             icon: Icons.shield_outlined,
             titleKey: 'onboarding.protected',
             value: '100%',
-            accent: Color(0xFF2E8B72),
+            accent: Color(0xFF168568),
             background: Color(0xFFECFAF5),
           ),
         ),
@@ -378,10 +378,10 @@ class _ProtectedLearningVisual extends StatelessWidget {
               color: Colors.white,
               shape: BoxShape.circle,
               boxShadow: _softShadow,
-              border: Border.all(color: const Color(0xFFE4EFF9)),
+              border: Border.all(color: const Color(0xFFE9E1E2)),
             ),
             child: const Center(
-              child: ToothGlyph(size: 26, color: Color(0xFF3787FF)),
+              child: ToothGlyph(size: 26, color: Color(0xFF450E20)),
             ),
           ),
         ),
@@ -392,7 +392,7 @@ class _ProtectedLearningVisual extends StatelessWidget {
             icon: Icons.play_circle_outline_rounded,
             label: 'onboarding.resume_anytime'.tr(),
             background: Colors.white,
-            foreground: const Color(0xFF3787FF),
+            foreground: const Color(0xFF450E20),
           ),
         ),
         Positioned(
@@ -400,7 +400,7 @@ class _ProtectedLearningVisual extends StatelessWidget {
           bottom: 46,
           child: _Sparkle(
             size: 20,
-            color: const Color(0xFFFF9D42).withValues(alpha: 0.8),
+            color: const Color(0xFFF0CA68).withValues(alpha: 0.8),
           ),
         ),
       ],
@@ -418,11 +418,11 @@ class _PhoneMockup extends StatelessWidget {
       height: 300,
       padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
-        color: const Color(0xFF10233F),
+        color: const Color(0xFF21181B),
         borderRadius: BorderRadius.circular(34),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF10233F).withValues(alpha: 0.23),
+            color: const Color(0xFF21181B).withValues(alpha: 0.23),
             blurRadius: 34,
             offset: const Offset(0, 18),
           ),
@@ -435,7 +435,7 @@ class _PhoneMockup extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFFF9FCFF), Colors.white],
+              colors: [Color(0xFFFFFFFF), Colors.white],
             ),
           ),
           child: Stack(
@@ -447,7 +447,7 @@ class _PhoneMockup extends StatelessWidget {
                   width: 44,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10233F),
+                    color: const Color(0xFF21181B),
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -465,7 +465,7 @@ class _PhoneMockup extends StatelessWidget {
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: LinearGradient(
-                              colors: [Color(0xFF62AAFF), Color(0xFF3787FF)],
+                              colors: [Color(0xFF6E1B35), Color(0xFF450E20)],
                             ),
                           ),
                           child: const Icon(
@@ -481,7 +481,7 @@ class _PhoneMockup extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              color: Color(0xFF10233F),
+                              color: Color(0xFF21181B),
                               fontSize: 7,
                               fontWeight: FontWeight.w700,
                             ),
@@ -490,7 +490,7 @@ class _PhoneMockup extends StatelessWidget {
                         const Spacer(),
                         const Icon(
                           Icons.more_horiz,
-                          color: Color(0xFF7C91AA),
+                          color: Color(0xFF9C8B8F),
                           size: 12,
                         ),
                       ],
@@ -503,12 +503,12 @@ class _PhoneMockup extends StatelessWidget {
                         gradient: const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Color(0xFF0C3D6E), Color(0xFF3787FF)],
+                          colors: [Color(0xFF450E20), Color(0xFF450E20)],
                         ),
                         boxShadow: [
                           BoxShadow(
                             color:
-                                const Color(0xFF3787FF).withValues(alpha: 0.22),
+                                const Color(0xFF450E20).withValues(alpha: 0.22),
                             blurRadius: 14,
                             offset: const Offset(0, 6),
                           ),
@@ -570,7 +570,7 @@ class _PhoneMockup extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Color(0xFF10233F),
+                        color: Color(0xFF21181B),
                         fontSize: 9,
                         fontWeight: FontWeight.w800,
                       ),
@@ -581,7 +581,7 @@ class _PhoneMockup extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Color(0xFF7C91AA),
+                        color: Color(0xFF9C8B8F),
                         fontSize: 6.5,
                       ),
                     ),
@@ -591,9 +591,9 @@ class _PhoneMockup extends StatelessWidget {
                       child: const LinearProgressIndicator(
                         value: 0.64,
                         minHeight: 5,
-                        backgroundColor: Color(0xFFE4F1F8),
+                        backgroundColor: Color(0xFFF5E9ED),
                         valueColor: AlwaysStoppedAnimation(
-                          Color(0xFF3787FF),
+                          Color(0xFF450E20),
                         ),
                       ),
                     ),
@@ -607,7 +607,7 @@ class _PhoneMockup extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              color: Color(0xFF7C91AA),
+                              color: Color(0xFF9C8B8F),
                               fontSize: 6,
                             ),
                           ),
@@ -615,7 +615,7 @@ class _PhoneMockup extends StatelessWidget {
                         const Text(
                           '64%',
                           style: TextStyle(
-                            color: Color(0xFF3787FF),
+                            color: Color(0xFF450E20),
                             fontSize: 6.5,
                             fontWeight: FontWeight.w800,
                           ),
@@ -650,13 +650,13 @@ class _LessonLine extends StatelessWidget {
           width: 18,
           height: 18,
           decoration: BoxDecoration(
-            color: active ? const Color(0xFFE4F1F8) : const Color(0xFFF4F8FB),
+            color: active ? const Color(0xFFF5E9ED) : const Color(0xFFFFFDF7),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Icon(
             active ? Icons.play_arrow_rounded : Icons.lock_outline_rounded,
             size: 10,
-            color: active ? const Color(0xFF3787FF) : const Color(0xFF9FB2C6),
+            color: active ? const Color(0xFF450E20) : const Color(0xFFC9B7BB),
           ),
         ),
         const SizedBox(width: 5),
@@ -668,7 +668,7 @@ class _LessonLine extends StatelessWidget {
                 height: 4,
                 decoration: BoxDecoration(
                   color: active
-                      ? const Color(0xFFB8D9F5)
+                      ? const Color(0xFFD6C2C6)
                       : const Color(0xFFE7EEF5),
                   borderRadius: BorderRadius.circular(99),
                 ),
@@ -679,7 +679,7 @@ class _LessonLine extends StatelessWidget {
                 child: Container(
                   height: 3,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF3F8),
+                    color: const Color(0xFFF0E7D8),
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -712,7 +712,7 @@ class _PracticeVisual extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFF8FCFF), Color(0xFFDAEDFF)],
+                colors: [Color(0xFFFFFDF7), Color(0xFFF5E9ED)],
               ),
             ),
           ),
@@ -741,8 +741,8 @@ class _PracticeVisual extends StatelessWidget {
           child: _GlassPill(
             icon: Icons.local_fire_department_outlined,
             label: 'onboarding.streak'.tr(),
-            background: const Color(0xFFFFF3E6),
-            foreground: const Color(0xFFC46B18),
+            background: const Color(0xFFFFF8E8),
+            foreground: const Color(0xFF8A5A00),
           ),
         ),
         Positioned(
@@ -750,7 +750,7 @@ class _PracticeVisual extends StatelessWidget {
           top: 76,
           child: _Sparkle(
             size: 17,
-            color: const Color(0xFF3787FF).withValues(alpha: 0.55),
+            color: const Color(0xFF450E20).withValues(alpha: 0.55),
           ),
         ),
         Positioned(
@@ -758,7 +758,7 @@ class _PracticeVisual extends StatelessWidget {
           bottom: 140,
           child: _Sparkle(
             size: 13,
-            color: const Color(0xFFFF9D42).withValues(alpha: 0.8),
+            color: const Color(0xFFF0CA68).withValues(alpha: 0.8),
           ),
         ),
       ],
@@ -778,10 +778,10 @@ class _QuizCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE2EEF9)),
+        border: Border.all(color: const Color(0xFFE9E1E2)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1C4C7A).withValues(alpha: 0.13),
+            color: const Color(0xFF450E20).withValues(alpha: 0.13),
             blurRadius: 30,
             offset: const Offset(0, 16),
           ),
@@ -796,13 +796,13 @@ class _QuizCard extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE4F1F8),
+                  color: const Color(0xFFF5E9ED),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: const Icon(
                   Icons.psychology_outlined,
                   size: 16,
-                  color: Color(0xFF3787FF),
+                  color: Color(0xFF450E20),
                 ),
               ),
               const SizedBox(width: 8),
@@ -812,7 +812,7 @@ class _QuizCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF10233F),
+                    color: Color(0xFF21181B),
                     fontSize: 8,
                     fontWeight: FontWeight.w800,
                   ),
@@ -822,7 +822,7 @@ class _QuizCard extends StatelessWidget {
               Text(
                 '08/10',
                 style: TextStyle(
-                  color: const Color(0xFF3787FF).withValues(alpha: 0.85),
+                  color: const Color(0xFF450E20).withValues(alpha: 0.85),
                   fontSize: 7,
                   fontWeight: FontWeight.w700,
                 ),
@@ -834,7 +834,7 @@ class _QuizCard extends StatelessWidget {
             height: 5,
             width: 148,
             decoration: BoxDecoration(
-              color: const Color(0xFFDDEAF5),
+              color: const Color(0xFFF0E7D8),
               borderRadius: BorderRadius.circular(99),
             ),
           ),
@@ -843,7 +843,7 @@ class _QuizCard extends StatelessWidget {
             height: 5,
             width: 94,
             decoration: BoxDecoration(
-              color: const Color(0xFFEDF3F8),
+              color: const Color(0xFFF0E7D8),
               borderRadius: BorderRadius.circular(99),
             ),
           ),
@@ -858,7 +858,7 @@ class _QuizCard extends StatelessWidget {
             children: [
               const Icon(
                 Icons.check_circle_rounded,
-                color: Color(0xFF2E8B72),
+                color: Color(0xFF168568),
                 size: 13,
               ),
               const SizedBox(width: 4),
@@ -868,7 +868,7 @@ class _QuizCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF2E8B72),
+                    color: Color(0xFF168568),
                     fontSize: 6.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -878,7 +878,7 @@ class _QuizCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3787FF),
+                  color: const Color(0xFF450E20),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
@@ -910,10 +910,10 @@ class _AnswerTile extends StatelessWidget {
       height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 9),
       decoration: BoxDecoration(
-        color: selected ? const Color(0xFFEDF6FF) : const Color(0xFFF8FBFD),
+        color: selected ? const Color(0xFFF5E9ED) : const Color(0xFFFFFDF7),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: selected ? const Color(0xFF8FC5FF) : const Color(0xFFEDF3F8),
+          color: selected ? const Color(0xFFF0CA68) : const Color(0xFFF0E7D8),
         ),
       ),
       child: Row(
@@ -923,18 +923,18 @@ class _AnswerTile extends StatelessWidget {
             height: 17,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFF3787FF) : Colors.white,
+              color: selected ? const Color(0xFF450E20) : Colors.white,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: selected
-                    ? const Color(0xFF3787FF)
-                    : const Color(0xFFDCE8F2),
+                    ? const Color(0xFF450E20)
+                    : const Color(0xFFE9E1E2),
               ),
             ),
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : const Color(0xFF7C91AA),
+                color: selected ? Colors.white : const Color(0xFF9C8B8F),
                 fontSize: 6,
                 fontWeight: FontWeight.w800,
               ),
@@ -946,7 +946,7 @@ class _AnswerTile extends StatelessWidget {
               height: 4,
               decoration: BoxDecoration(
                 color: selected
-                    ? const Color(0xFFB5D9FF)
+                    ? const Color(0xFFF0CA68)
                     : const Color(0xFFE4ECF3),
                 borderRadius: BorderRadius.circular(99),
               ),
@@ -956,7 +956,7 @@ class _AnswerTile extends StatelessWidget {
             const SizedBox(width: 7),
             const Icon(
               Icons.check_rounded,
-              color: Color(0xFF3787FF),
+              color: Color(0xFF450E20),
               size: 13,
             ),
           ],
@@ -979,7 +979,7 @@ class _ScoreRing extends StatelessWidget {
         color: Colors.white,
         shape: BoxShape.circle,
         boxShadow: _softShadow,
-        border: Border.all(color: const Color(0xFFE5F0FA)),
+        border: Border.all(color: const Color(0xFFE9E1E2)),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -988,8 +988,8 @@ class _ScoreRing extends StatelessWidget {
             child: CustomPaint(
               painter: _ProgressRingPainter(
                 progress: 0.76,
-                color: Color(0xFF3787FF),
-                track: Color(0xFFE4F1F8),
+                color: Color(0xFF450E20),
+                track: Color(0xFFF5E9ED),
                 strokeWidth: 7,
               ),
             ),
@@ -1000,7 +1000,7 @@ class _ScoreRing extends StatelessWidget {
               const Text(
                 '76%',
                 style: TextStyle(
-                  color: Color(0xFF10233F),
+                  color: Color(0xFF21181B),
                   fontSize: 15,
                   fontWeight: FontWeight.w900,
                   height: 1,
@@ -1010,7 +1010,7 @@ class _ScoreRing extends StatelessWidget {
               Text(
                 'onboarding.score'.tr(),
                 style: const TextStyle(
-                  color: Color(0xFF7C91AA),
+                  color: Color(0xFF9C8B8F),
                   fontSize: 5.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1034,7 +1034,7 @@ class _MedalBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFFFE4C6), width: 4),
+        border: Border.all(color: const Color(0xFFF0CA68), width: 4),
         boxShadow: _softShadow,
       ),
       child: Center(
@@ -1046,7 +1046,7 @@ class _MedalBadge extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFFFFC46B), Color(0xFFFF9D42)],
+              colors: [Color(0xFFE7C77A), Color(0xFFF0CA68)],
             ),
           ),
           child: const Icon(
@@ -1073,7 +1073,7 @@ class _ProgressRingCard extends StatelessWidget {
         color: Colors.white,
         shape: BoxShape.circle,
         boxShadow: _softShadow,
-        border: Border.all(color: const Color(0xFFE5F0FA)),
+        border: Border.all(color: const Color(0xFFE9E1E2)),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -1082,7 +1082,7 @@ class _ProgressRingCard extends StatelessWidget {
             child: CustomPaint(
               painter: _ProgressRingPainter(
                 progress: 0.64,
-                color: Color(0xFF2E8B72),
+                color: Color(0xFF168568),
                 track: Color(0xFFE4F4EF),
                 strokeWidth: 6,
               ),
@@ -1094,7 +1094,7 @@ class _ProgressRingCard extends StatelessWidget {
               const Text(
                 '64%',
                 style: TextStyle(
-                  color: Color(0xFF10233F),
+                  color: Color(0xFF21181B),
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
                   height: 1,
@@ -1103,7 +1103,7 @@ class _ProgressRingCard extends StatelessWidget {
               Text(
                 'onboarding.done'.tr(),
                 style: const TextStyle(
-                  color: Color(0xFF7C91AA),
+                  color: Color(0xFF9C8B8F),
                   fontSize: 5.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1141,7 +1141,7 @@ class _MetricCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE5F0FA)),
+          border: Border.all(color: const Color(0xFFE9E1E2)),
           boxShadow: _softShadow,
         ),
         child: Column(
@@ -1170,7 +1170,7 @@ class _MetricCard extends StatelessWidget {
             Text(
               titleKey.tr(),
               style: const TextStyle(
-                color: Color(0xFF7C91AA),
+                color: Color(0xFF9C8B8F),
                 fontSize: 6.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -1219,7 +1219,7 @@ class _FloatingCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: const Color(0xFFE5F0FA)),
+            border: Border.all(color: const Color(0xFFE9E1E2)),
             boxShadow: _softShadow,
           ),
           child: Row(
@@ -1244,7 +1244,7 @@ class _FloatingCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF415A76),
+                    color: Color(0xFF6B5A5E),
                     fontSize: 7.5,
                     fontWeight: FontWeight.w700,
                     height: 1.15,
@@ -1322,7 +1322,7 @@ class _PlayCircle extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF10233F).withValues(alpha: 0.14),
+            color: const Color(0xFF21181B).withValues(alpha: 0.14),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1330,7 +1330,7 @@ class _PlayCircle extends StatelessWidget {
       ),
       child: const Icon(
         Icons.play_arrow_rounded,
-        color: Color(0xFF3787FF),
+        color: Color(0xFF450E20),
         size: 24,
       ),
     );
@@ -1362,7 +1362,7 @@ class _StageBackdrop extends StatelessWidget {
             width: 172,
             height: 20,
             decoration: BoxDecoration(
-              color: const Color(0xFF3787FF).withValues(alpha: 0.08),
+              color: const Color(0xFF450E20).withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(99),
             ),
           ),
@@ -1374,7 +1374,7 @@ class _StageBackdrop extends StatelessWidget {
             width: 196,
             height: 18,
             decoration: BoxDecoration(
-              color: const Color(0xFF9CC7E8).withValues(alpha: 0.17),
+              color: const Color(0xFFD6C2C6).withValues(alpha: 0.17),
               borderRadius: BorderRadius.circular(99),
             ),
           ),
@@ -1393,11 +1393,11 @@ class _OrbitPainter extends CustomPainter {
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
-      ..color = const Color(0xFF8CC4E9).withValues(alpha: 0.20);
+      ..color = const Color(0xFFD6C2C6).withValues(alpha: 0.20);
     canvas.drawCircle(center, size.width * 0.39, line);
     canvas.drawCircle(center, size.width * 0.495, line);
 
-    final dot = Paint()..color = const Color(0xFF3787FF).withValues(alpha: 0.3);
+    final dot = Paint()..color = const Color(0xFF450E20).withValues(alpha: 0.3);
     for (final angle in [0.28, 1.72, 3.3, 4.6, 5.65]) {
       final offset = Offset(
         center.dx + math.cos(angle) * size.width * 0.495,
@@ -1424,12 +1424,12 @@ class _DoctorFacePainter extends CustomPainter {
     canvas.drawCircle(Offset(7, size.height * 0.55), 7, ear);
     canvas.drawCircle(Offset(size.width - 7, size.height * 0.55), 7, ear);
 
-    final eye = Paint()..color = const Color(0xFF243C58);
+    final eye = Paint()..color = const Color(0xFF21181B);
     canvas.drawCircle(Offset(size.width * 0.35, size.height * 0.52), 2.4, eye);
     canvas.drawCircle(Offset(size.width * 0.65, size.height * 0.52), 2.4, eye);
 
     final smile = Paint()
-      ..color = const Color(0xFFB36D54)
+      ..color = const Color(0xFF9C5A3E)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
@@ -1444,7 +1444,7 @@ class _DoctorFacePainter extends CustomPainter {
     canvas.drawPath(smilePath, smile);
 
     final cheek = Paint()
-      ..color = const Color(0xFFFF9D7A).withValues(alpha: 0.18);
+      ..color = const Color(0xFFE7A98F).withValues(alpha: 0.18);
     canvas.drawCircle(
       Offset(size.width * 0.25, size.height * 0.65),
       5,
@@ -1467,7 +1467,7 @@ class _StethoscopePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final tube = Paint()
-      ..color = const Color(0xFF50779F)
+      ..color = const Color(0xFF6B5A5E)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round;
@@ -1502,17 +1502,17 @@ class _StethoscopePainter extends CustomPainter {
     canvas.drawCircle(
       Offset(size.width * 0.71, 2),
       4.5,
-      Paint()..color = const Color(0xFF50779F),
+      Paint()..color = const Color(0xFF6B5A5E),
     );
     canvas.drawCircle(
       Offset(size.width * 0.47, size.height * 0.64),
       7,
-      Paint()..color = const Color(0xFFDCEAF7),
+      Paint()..color = const Color(0xFFF0E7D8),
     );
     canvas.drawCircle(
       Offset(size.width * 0.47, size.height * 0.64),
       3.5,
-      Paint()..color = const Color(0xFF3787FF),
+      Paint()..color = const Color(0xFF450E20),
     );
   }
 

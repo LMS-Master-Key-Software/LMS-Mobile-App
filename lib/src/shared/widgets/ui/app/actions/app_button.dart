@@ -25,6 +25,7 @@ class AppButton extends StatelessWidget {
     this.height = ButtonSize.medium,
     this.width,
     this.isLoading = false,
+    this.isSuccess = false,
     this.isFullWidth = false,
     this.prefixIcon,
     this.suffixIcon,
@@ -40,6 +41,7 @@ class AppButton extends StatelessWidget {
   final ButtonSize height;
   final ButtonSize? width;
   final bool isLoading;
+  final bool isSuccess;
   final bool isFullWidth;
   final Widget? prefixIcon;
   final Widget? suffixIcon;
@@ -126,33 +128,59 @@ class AppButton extends StatelessWidget {
                   ? CupertinoActivityIndicator(color: fg)
                   : CircularProgressIndicator(strokeWidth: 2, color: fg),
             )
-          : Row(
-              key: const ValueKey('content'),
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (prefixIcon != null) ...[
-                  prefixIcon!,
-                  SizedBox(width: 8.w),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.fade,
-                    style: context.textTheme.labelLarge?.copyWith(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w600,
-                      color: fg,
+          : isSuccess
+              ? Row(
+                  key: const ValueKey('success'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSuccessCheck(
+                      size: 20.w,
+                      color: appColors.onGold,
+                      background: appColors.gold,
                     ),
-                  ),
+                    SizedBox(width: 8.w),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.fade,
+                        style: context.textTheme.labelLarge?.copyWith(
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w600,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  key: const ValueKey('content'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (prefixIcon != null) ...[
+                      prefixIcon!,
+                      SizedBox(width: 8.w),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.fade,
+                        style: context.textTheme.labelLarge?.copyWith(
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w600,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                    if (suffixIcon != null) ...[
+                      SizedBox(width: 8.w),
+                      suffixIcon!,
+                    ],
+                  ],
                 ),
-                if (suffixIcon != null) ...[
-                  SizedBox(width: 8.w),
-                  suffixIcon!,
-                ],
-              ],
-            ),
     );
 
     final sized = SizedBox(
@@ -198,7 +226,7 @@ class AppButton extends StatelessWidget {
       enabled: !isDisabled,
       label: label,
       onTap: isDisabled ? null : onPressed,
-      child: ExcludeSemantics(child: sized),
+      child: ExcludeSemantics(child: PressableScale(child: sized)),
     );
   }
 }

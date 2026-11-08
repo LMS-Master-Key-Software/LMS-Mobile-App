@@ -30,13 +30,15 @@ class CourseDetailScreen extends StatelessWidget {
     return MedicalScreen(
         title: 'medical.course_details'.tr(),
         bottom: Row(children: [
-          IconButton(
-              tooltip:
-                  saved ? 'medical.remove_saved'.tr() : 'medical.save'.tr(),
-              onPressed: () =>
-                  context.read<CourseBloc>().add(CourseSavedToggled(courseId)),
-              icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border,
-                  color: context.colors.primary)),
+          PressableScale(
+              child: IconButton(
+                  tooltip:
+                      saved ? 'medical.remove_saved'.tr() : 'medical.save'.tr(),
+                  onPressed: () => context
+                      .read<CourseBloc>()
+                      .add(CourseSavedToggled(courseId)),
+                  icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border,
+                      color: context.colors.primary))),
           SizedBox(width: AppSpacing.sm),
           Expanded(
               child: AppButton(
@@ -51,12 +53,24 @@ class CourseDetailScreen extends StatelessWidget {
                       pathParameters: {'id': courseId}))),
         ]),
         children: [
-          ClipRRect(
+          Hero(
+            tag: 'course-cover-${course.id}',
+            child: ClipRRect(
               borderRadius: AppBorders.card,
-              child: Image.asset(course.imageAsset,
-                  height: AppSpacing.xxxl * 3,
-                  width: double.infinity,
-                  fit: BoxFit.cover)),
+              child: SizedBox(
+                height: AppSpacing.xxxl * 3,
+                width: double.infinity,
+                child: ParallaxMedia(
+                  child: Image.asset(
+                    course.imageAsset,
+                    height: double.infinity,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+          ),
           Row(children: [
             Expanded(
                 child: Text(course.category,
@@ -123,19 +137,21 @@ class CourseDetailScreen extends StatelessWidget {
               ])),
           MedicalHeading('mvp.curriculum'.tr()),
           for (var index = 0; index < course.lessonItems.length; index++)
-            MedicalPanel(
-                child: AppListTile(
-                    title: course.lessonItems[index].title,
-                    subtitle:
-                        '${course.lessonItems[index].minutes} ${'mvp.minutes'.tr()} · ${course.lessonItems[index].type.name}',
-                    leading: const Icon(Icons.play_circle_outline),
-                    onTap: enrolled
-                        ? () => context.pushNamed('lesson', pathParameters: {
-                              'id': courseId,
-                              'lesson': '${index + 1}'
-                            })
-                        : () => context.pushNamed('checkout',
-                            pathParameters: {'id': courseId}))),
+            PressableScale(
+                child: MedicalPanel(
+                    child: AppListTile(
+                        title: course.lessonItems[index].title,
+                        subtitle:
+                            '${course.lessonItems[index].minutes} ${'mvp.minutes'.tr()} · ${course.lessonItems[index].type.name}',
+                        leading: const Icon(Icons.play_circle_outline),
+                        onTap: enrolled
+                            ? () => context.pushNamed('lesson',
+                                    pathParameters: {
+                                      'id': courseId,
+                                      'lesson': '${index + 1}'
+                                    })
+                            : () => context.pushNamed('checkout',
+                                pathParameters: {'id': courseId})))),
           AppButton(
               label: 'wave.fullSyllabus'.tr(),
               variant: ButtonVariant.outline,

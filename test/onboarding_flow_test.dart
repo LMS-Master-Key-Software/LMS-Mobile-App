@@ -136,7 +136,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('onboarding-get-started')));
     await tester.pumpAndSettle();
-    expect(find.text('signup-destination'), findsOneWidget);
+    expect(find.text('login-destination'), findsOneWidget);
     expect(await OnboardingPreferences().isComplete(), isTrue);
     expect(tester.takeException(), isNull);
 

@@ -5,11 +5,11 @@ import 'package:cources/src/routing/global_navigator.dart';
 import 'package:cources/src/routing/app_routes.dart';
 
 import 'package:cources/src/features/auth/presentation/screens/login_screen.dart';
-import 'package:cources/src/features/auth/presentation/screens/signup_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/verify_email_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/reset_password_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/change_password_screen.dart';
+import 'package:cources/src/features/auth/presentation/screens/complete_profile_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/legal_document_screen.dart';
 import 'package:cources/src/features/auth/presentation/widgets/auth_gate.dart';
 
@@ -36,6 +36,19 @@ import 'package:cources/src/features/dental/presentation/screens/lecture_screens
 import 'package:cources/src/features/dental/presentation/screens/dental_quiz_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/dental_community_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/dental_account_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/youtube_demo_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/account_setup_screens.dart';
+import 'package:cources/src/features/dental/presentation/screens/my_learning_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/attachment_screens.dart';
+import 'package:cources/src/features/dental/presentation/screens/comments_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/module_discussions_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/assessment_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/certificates_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/notifications_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/device_change_screen.dart';
+import 'package:cources/src/services/api/academy_dto.dart';
+import 'package:cources/src/config/delivered_features.dart';
+import 'package:cources/src/features/dental/domain/video_provider_config.dart';
 
 import 'package:cources/src/shared/widgets/ui/ui_showcase_screen.dart';
 import 'package:flutter/foundation.dart';
@@ -43,8 +56,8 @@ import 'package:flutter/foundation.dart';
 Page<void> _launchTransition(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
-    transitionDuration: const Duration(milliseconds: 420),
-    reverseTransitionDuration: const Duration(milliseconds: 280),
+    transitionDuration: const Duration(milliseconds: 280),
+    reverseTransitionDuration: const Duration(milliseconds: 220),
     child: child,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       final curved = CurvedAnimation(
@@ -66,12 +79,16 @@ Page<void> _launchTransition(GoRouterState state, Widget child) {
   );
 }
 
+Widget _protected(GoRouterState state, Widget child) => AuthGate(
+      location: state.uri.toString(),
+      child: child,
+    );
+
 /// Keeps the legacy marketplace/study mock routes out of release builds.
 /// Candidate Dental routes remain available and enforce their own gates.
 String? releaseLegacyRouteRedirect(String path, {required bool debugBuild}) {
   if (debugBuild) return null;
   final legacy = path.startsWith('/course/') ||
-      path == AppRoutes.myLearning ||
       path == AppRoutes.myCertificates ||
       path == AppRoutes.advancedFilters ||
       path.startsWith('/specialties') ||
@@ -114,12 +131,6 @@ final GoRouter appRouter = GoRouter(
       name: 'login',
       pageBuilder: (context, state) =>
           _launchTransition(state, const LoginScreen()),
-    ),
-    GoRoute(
-      path: AppRoutes.signup,
-      name: 'signup',
-      pageBuilder: (context, state) =>
-          _launchTransition(state, const SignupScreen()),
     ),
     GoRoute(
       path: AppRoutes.forgotPassword,
@@ -169,20 +180,18 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.notifications,
       name: 'notifications',
-      builder: (context, state) => const NotificationsScreen(),
+      builder: (context, state) =>
+          _protected(state, const NotificationsScreen()),
     ),
     GoRoute(
         path: AppRoutes.notificationDetail,
         name: 'notificationDetail',
-        builder: (context, state) =>
-            NotificationDetailScreen(id: state.pathParameters['id']!)),
+        builder: (context, state) => _protected(
+            state, NotificationDetailScreen(id: state.pathParameters['id']!))),
     GoRoute(
         path: AppRoutes.myLearning,
         name: 'myLearning',
-        builder: (context, state) => AuthGate(
-              location: state.uri.toString(),
-              child: const MyLearningScreen(),
-            )),
+        redirect: (context, state) => '${AppRoutes.home}?tab=learning'),
     GoRoute(
         path: AppRoutes.curriculum,
         name: 'curriculum',
@@ -262,7 +271,16 @@ final GoRouter appRouter = GoRouter(
         name: 'changePassword',
         builder: (context, state) => AuthGate(
               location: state.uri.toString(),
+              checkAccountState: false,
               child: const ChangePasswordScreen(),
+            )),
+    GoRoute(
+        path: AppRoutes.completeProfile,
+        name: 'completeProfile',
+        builder: (context, state) => AuthGate(
+              location: state.uri.toString(),
+              checkAccountState: false,
+              child: const CompleteProfileScreen(),
             )),
     GoRoute(
         path: AppRoutes.terms,
@@ -470,10 +488,6 @@ final GoRouter appRouter = GoRouter(
         builder: (context, state) =>
             AskInstructorScreen(courseId: state.pathParameters['id']!)),
     GoRoute(
-        path: AppRoutes.reminderPreferences,
-        name: 'reminderPreferences',
-        builder: (context, state) => const ReminderPreferencesScreen()),
-    GoRoute(
         path: AppRoutes.feedback,
         name: 'feedback',
         builder: (context, state) => const FeedbackScreen()),
@@ -486,100 +500,121 @@ final GoRouter appRouter = GoRouter(
           path: AppRoutes.candidateCode,
           name: 'candidateCode',
           builder: (context, state) => const CandidateCodeScreen()),
-    GoRoute(
-        path: AppRoutes.candidateProfile,
-        name: 'candidateProfile',
-        builder: (context, state) => const CandidateProfileScreen()),
-    GoRoute(
-        path: AppRoutes.candidateProfileReview,
-        name: 'candidateProfileReview',
-        builder: (context, state) => const CandidateProfileReviewScreen()),
-    GoRoute(
-        path: AppRoutes.documentVerification,
-        name: 'documentVerification',
-        builder: (context, state) => const DocumentVerificationScreen()),
-    GoRoute(
-        path: AppRoutes.verificationStatus,
-        name: 'verificationStatus',
-        builder: (context, state) => const VerificationStatusScreen()),
+    if (kDebugMode)
+      GoRoute(
+          path: AppRoutes.candidateProfile,
+          name: 'candidateProfile',
+          builder: (context, state) => const CandidateProfileScreen()),
+    if (kDebugMode)
+      GoRoute(
+          path: AppRoutes.candidateProfileReview,
+          name: 'candidateProfileReview',
+          builder: (context, state) => const CandidateProfileReviewScreen()),
     GoRoute(
         path: AppRoutes.dentalDashboard,
         name: 'dentalDashboard',
-        builder: (context, state) => const DentalDashboardScreen()),
-    GoRoute(
-        path: AppRoutes.dentalLearningHistory,
-        name: 'dentalLearningHistory',
-        builder: (context, state) => const DentalLearningHistoryScreen()),
+        builder: (context, state) =>
+            _protected(state, const DentalDashboardScreen())),
+    if (kDebugMode)
+      GoRoute(
+          path: AppRoutes.dentalLearningHistory,
+          name: 'dentalLearningHistory',
+          builder: (context, state) => const DentalLearningHistoryScreen()),
     GoRoute(
         path: AppRoutes.myLevel,
         name: 'myLevel',
-        builder: (context, state) => const MyLevelScreen()),
+        builder: (context, state) => _protected(state, const MyLevelScreen())),
     GoRoute(
         path: AppRoutes.levelLibrary,
         name: 'levelLibrary',
-        builder: (context, state) => LevelLibraryScreen(
-            level: int.tryParse(state.pathParameters['level'] ?? '') ?? 0)),
+        builder: (context, state) => _protected(
+            state,
+            LevelLibraryScreen(
+                level:
+                    int.tryParse(state.pathParameters['level'] ?? '') ?? 0))),
     GoRoute(
         path: AppRoutes.dentalModule,
         name: 'dentalModule',
-        builder: (context, state) =>
-            DentalModuleScreen(moduleId: state.pathParameters['id']!)),
+        builder: (context, state) => _protected(
+            state, DentalModuleScreen(moduleId: state.pathParameters['id']!))),
     GoRoute(
         path: AppRoutes.dentalLecture,
         name: 'dentalLecture',
-        builder: (context, state) => DentalLectureScreen(
-            moduleId: state.pathParameters['module']!,
-            lectureId: state.pathParameters['lecture']!)),
+        builder: (context, state) => AuthGate(
+              location: state.uri.toString(),
+              child: DentalLectureScreen(
+                moduleId: state.pathParameters['module']!,
+                lectureId: state.pathParameters['lecture']!,
+              ),
+            )),
     GoRoute(
         path: AppRoutes.dentalPlayer,
         name: 'dentalPlayer',
-        builder: (context, state) => DentalPlayerScreen(
-            moduleId: state.pathParameters['module']!,
-            lectureId: state.pathParameters['lecture']!)),
+        builder: (context, state) => AuthGate(
+              location: state.uri.toString(),
+              child: DentalPlayerScreen(
+                moduleId: state.pathParameters['module']!,
+                lectureId: state.pathParameters['lecture']!,
+              ),
+            )),
     GoRoute(
         path: AppRoutes.dentalPlayerFullscreen,
         name: 'dentalPlayerFullscreen',
-        builder: (context, state) => DentalPlayerScreen(
-            moduleId: state.pathParameters['module']!,
-            lectureId: state.pathParameters['lecture']!,
-            fullscreen: true)),
+        builder: (context, state) => AuthGate(
+              location: state.uri.toString(),
+              child: DentalPlayerScreen(
+                moduleId: state.pathParameters['module']!,
+                lectureId: state.pathParameters['lecture']!,
+                fullscreen: true,
+              ),
+            )),
     GoRoute(
         path: AppRoutes.dentalQuiz,
         name: 'dentalQuiz',
-        builder: (context, state) => DentalQuizScreen(
-            moduleId: state.pathParameters['module']!,
-            lectureId: state.pathParameters['lecture']!)),
+        builder: (context, state) => _protected(
+            state,
+            DentalQuizScreen(
+                moduleId: state.pathParameters['module']!,
+                lectureId: state.pathParameters['lecture']!))),
     GoRoute(
         path: AppRoutes.dentalQuizResult,
         name: 'dentalQuizResult',
-        builder: (context, state) => DentalQuizResultScreen(
-            moduleId: state.pathParameters['module']!,
-            lectureId: state.pathParameters['lecture']!)),
+        builder: (context, state) => _protected(
+            state,
+            DentalQuizResultScreen(
+                moduleId: state.pathParameters['module']!,
+                lectureId: state.pathParameters['lecture']!))),
     GoRoute(
         path: AppRoutes.dentalAsk,
         name: 'dentalAsk',
-        builder: (context, state) => DentalAskScreen(
-            moduleId: state.pathParameters['module']!,
-            lectureId: state.pathParameters['lecture']!)),
+        builder: (context, state) => _protected(
+            state,
+            DentalAskScreen(
+                moduleId: state.pathParameters['module']!,
+                lectureId: state.pathParameters['lecture']!))),
     GoRoute(
         path: AppRoutes.dentalAskCompose,
         name: 'dentalAskCompose',
-        builder: (context, state) => DentalAskComposeScreen(
-            moduleId: state.pathParameters['module']!,
-            lectureId: state.pathParameters['lecture']!,
-            replyTo: state.uri.queryParameters['reply'])),
+        builder: (context, state) => _protected(
+            state,
+            DentalAskComposeScreen(
+                moduleId: state.pathParameters['module']!,
+                lectureId: state.pathParameters['lecture']!,
+                replyTo: state.uri.queryParameters['reply']))),
     GoRoute(
         path: AppRoutes.dentalAskDetail,
         name: 'dentalAskDetail',
-        builder: (context, state) => DentalAskDetailScreen(
-            moduleId: state.pathParameters['module']!,
-            lectureId: state.pathParameters['lecture']!,
-            postId: state.pathParameters['post']!)),
+        builder: (context, state) => _protected(
+            state,
+            DentalAskDetailScreen(
+                moduleId: state.pathParameters['module']!,
+                lectureId: state.pathParameters['lecture']!,
+                postId: state.pathParameters['post']!))),
     GoRoute(
         path: AppRoutes.dentalConversation,
         name: 'dentalConversation',
-        builder: (context, state) =>
-            DentalConversationScreen(moduleId: state.pathParameters['id']!)),
+        builder: (context, state) => _protected(state,
+            DentalConversationScreen(moduleId: state.pathParameters['id']!))),
     GoRoute(
         path: AppRoutes.deviceInfo,
         name: 'deviceInfo',
@@ -588,15 +623,100 @@ final GoRouter appRouter = GoRouter(
         path: AppRoutes.contentProtection,
         name: 'contentProtection',
         builder: (context, state) => const ContentProtectionScreen()),
+    // ── Features built against the proposed API contract ──
+    // Only the learning tree and lecture resources are delivered by the API.
+    // Everything else below still reads fixtures, so those routes are
+    // registered in debug only (see DeliveredFeatures).
     GoRoute(
-        path: AppRoutes.dentalAnnouncements,
-        name: 'dentalAnnouncements',
-        builder: (context, state) => const DentalAnnouncementsScreen()),
+        path: AppRoutes.firstLoginPassword,
+        name: 'firstLoginPassword',
+        builder: (context, state) => const FirstLoginPasswordScreen()),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.academyProfileSetup,
+          name: 'academyProfileSetup',
+          builder: (context, state) => const AcademyProfileSetupScreen()),
     GoRoute(
-        path: AppRoutes.dentalAnnouncementDetail,
-        name: 'dentalAnnouncementDetail',
-        builder: (context, state) =>
-            DentalAnnouncementDetailScreen(id: state.pathParameters['id']!)),
+        path: AppRoutes.academyLearning,
+        name: 'academyLearning',
+        builder: (context, state) => const AcademyLearningScreen()),
+    GoRoute(
+        path: AppRoutes.lectureAttachments,
+        name: 'lectureAttachments',
+        builder: (context, state) => LectureAttachmentsScreen(
+              courseId: state.pathParameters['module']!,
+              lectureId: state.pathParameters['lecture']!,
+            )),
+    GoRoute(
+        path: AppRoutes.lectureAttachmentViewer,
+        name: 'lectureAttachmentViewer',
+        builder: (context, state) => AttachmentViewerScreen(
+              courseId: state.pathParameters['module']!,
+              lectureId: state.pathParameters['lecture']!,
+              attachmentId: state.pathParameters['attachment']!,
+              title: state.extra is String ? state.extra! as String : null,
+            )),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.lectureComments,
+          name: 'lectureComments',
+          builder: (context, state) => CommentsScreen(
+                scope: 'lectures',
+                id: state.pathParameters['lecture']!,
+              )),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.moduleDiscussions,
+          name: 'moduleDiscussions',
+          builder: (context, state) => ModuleDiscussionsScreen(
+              moduleId: state.pathParameters['module']!)),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.moduleDiscussionDetail,
+          name: 'moduleDiscussionDetail',
+          builder: (context, state) => DiscussionDetailScreen(
+                moduleId: state.pathParameters['module']!,
+                threadId: state.pathParameters['thread']!,
+              )),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.moduleExam,
+          name: 'moduleExam',
+          builder: (context, state) => AssessmentScreen(
+                scope: AssessmentScope.module,
+                id: state.pathParameters['module']!,
+              )),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.levelExam,
+          name: 'levelExam',
+          builder: (context, state) => AssessmentScreen(
+                scope: AssessmentScope.level,
+                id: state.pathParameters['level']!,
+              )),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.certificates,
+          name: 'certificates',
+          builder: (context, state) => const CertificatesScreen()),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.certificateViewer,
+          name: 'certificateViewer',
+          builder: (context, state) => CertificateViewerScreen(
+                certificateId: state.pathParameters['id']!,
+                title: state.extra is String ? state.extra! as String : null,
+              )),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.notificationsInbox,
+          name: 'notificationsInbox',
+          builder: (context, state) => const NotificationsInboxScreen()),
+    if (DeliveredFeatures.undeliveredVisible)
+      GoRoute(
+          path: AppRoutes.deviceChange,
+          name: 'deviceChange',
+          builder: (context, state) => const DeviceChangeScreen()),
     if (kDebugMode)
       GoRoute(
           path: AppRoutes.legacyCatalog,
@@ -612,6 +732,12 @@ final GoRouter appRouter = GoRouter(
         path: AppRoutes.uiShowcase,
         name: 'uiShowcase',
         builder: (context, state) => const UiShowcaseScreen(),
+      ),
+    if (kDebugMode && VideoProviderConfig.youtubeDemoEnabled)
+      GoRoute(
+        path: AppRoutes.youtubeDemo,
+        name: 'youtubeDemo',
+        builder: (context, state) => const YouTubeDemoScreen(),
       ),
   ],
 );

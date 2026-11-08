@@ -1,15 +1,18 @@
 import 'dart:typed_data';
 
 import 'package:cources/src/features/dental/data/repositories/api_candidate_backend_repository.dart';
+import 'package:cources/src/features/auth/data/repositories/account_state_repository.dart';
 import 'package:cources/src/middleware/auth_token_interceptor.dart';
 import 'package:cources/src/features/profile/presentation/bloc/notification_preferences_cubit.dart';
 import 'package:cources/src/features/profile/data/repositories/api_account_requests_repository.dart';
 import 'package:cources/src/services/api/api_dto.dart';
+import 'package:cources/src/features/dental/domain/lecture_video.dart';
 import 'package:cources/src/services/api/api_runtime.dart';
 import 'package:cources/src/services/api/backend_api_client.dart';
 import 'package:cources/src/services/api/candidate_api_gateway.dart';
 import 'package:cources/src/services/api_token_provider.dart';
 import 'package:cources/src/services/device_identity_service.dart';
+import 'package:cources/src/services/installation_secret_service.dart';
 import 'package:cources/src/utils/failure.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +36,14 @@ class _Device implements DeviceIdentityService {
   Future<String?> getInstallId() async => 'device-1';
   @override
   String get platform => 'test';
+}
+
+class _InstallationSecret implements InstallationSecretService {
+  static const secret =
+      'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210';
+
+  @override
+  Future<String> getSecret() async => secret;
 }
 
 class _Adapter implements HttpClientAdapter {
@@ -59,13 +70,45 @@ BackendApiClient _client(_Adapter adapter,
   final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test'));
   dio.httpClientAdapter = adapter;
   dio.interceptors.add(AuthTokenInterceptor(
-      tokenProvider: token ?? _Token(null), deviceIdentity: _Device()));
+      tokenProvider: token ?? _Token(null),
+      deviceIdentity: _Device(),
+      installationSecret: _InstallationSecret()));
   return BackendApiClient(
       dio: dio, runtime: ApiRuntime(mode: mode, baseUrl: dio.options.baseUrl));
 }
 
 void main() {
+  test('profile completion submits nullable fields without client approval',
+      () async {
+    final adapter = _Adapter((_) => (
+          200,
+          '{"data":{"is_newly_registered":false,"profile_complete":false}}'
+        ));
+    final repository = AccountStateRepository(client: _client(adapter));
+    final result = await repository.completeProfile();
+    final data = result.getRight().toNullable();
+    expect(data?.profileComplete, isFalse);
+    expect(adapter.requests.single.method, 'PATCH');
+    expect(adapter.requests.single.path, '/v1/candidate/profile');
+    expect(adapter.requests.single.data, {
+      'address': null,
+      'country': null,
+      'city': null,
+    });
+  });
+
   test('announcement and device DTOs validate server-owned state', () {
+    final notification = ApiNotificationDto.fromJson({
+      'id': 'exam-1',
+      'title': 'Exam available',
+      'body': 'Open your assigned module.',
+      'category': 'exam',
+      'created_at': '2026-11-03T09:00:00Z',
+      'read_at': null,
+    });
+    expect(notification.category, 'exam');
+    expect(notification.createdAt, isNotNull);
+    expect(notification.read, isFalse);
     final announcement = ApiAnnouncementDto.fromJson({
       'id': 'announcement-1',
       'title': 'Schedule update',
@@ -101,8 +144,10 @@ void main() {
       'title': 'Introduction',
       'duration_seconds': 600,
       'completed': false,
+      'has_quiz': false,
     });
     expect(lecture.completed, isFalse);
+    expect(lecture.hasQuiz, isFalse);
     expect(
       () => ApiLectureDto.fromJson({
         'id': 'lecture-1',
@@ -156,6 +201,89 @@ void main() {
     );
   });
 
+  test('playback DTO selects typed providers and rejects untrusted descriptors',
+      () {
+    final youtube = ApiPlaybackDto.fromJson({
+      'provider': {'type': 'youtube', 'video_id': 'abcdefghijk'},
+      'expires_at': '2030-01-01T00:00:00Z',
+      'resume_seconds': 90,
+    });
+    expect(
+        youtube.authorization.source, const TypeMatcher<YouTubeVideoSource>());
+    expect((youtube.authorization.source as YouTubeVideoSource).videoId,
+        'abcdefghijk');
+
+    final hls = ApiPlaybackDto.fromJson({
+      'provider': {
+        'type': 'protected_hls',
+        'manifest_url': 'https://media.example.test/lecture.m3u8',
+      },
+      'expires_at': '2030-01-01T00:00:00Z',
+      'resume_seconds': 0,
+    });
+    expect(
+        hls.authorization.source, const TypeMatcher<ProtectedHlsVideoSource>());
+    expect(
+        (hls.authorization.source as ProtectedHlsVideoSource)
+            .manifestUri
+            .scheme,
+        'https');
+
+    final proposedYoutube = ApiPlaybackDto.fromJson({
+      'lecture_id': 'lecture_123',
+      'provider': 'youtube',
+      'video_id': 'AbCdEf_1234',
+      'title': 'Medical Lecture',
+      'duration_seconds': 3600,
+      'resume_position_seconds': 420,
+      'expires_at': '2030-01-01T00:00:00Z',
+    });
+    expect(
+      proposedYoutube.authorization.source,
+      isA<YouTubeVideoSource>(),
+    );
+    expect(proposedYoutube.resumeSeconds, 420);
+
+    final proposedHls = ApiPlaybackDto.fromJson({
+      'lecture_id': 'lecture_123',
+      'provider': 'protected_hls',
+      'playback_url': 'https://media.example.test/playlist.m3u8',
+      'expires_at': '2030-01-01T00:00:00Z',
+      'resume_position_seconds': 420,
+    });
+    expect(
+      proposedHls.authorization.source,
+      isA<ProtectedHlsVideoSource>(),
+    );
+    expect(proposedHls.resumeSeconds, 420);
+
+    for (final descriptor in [
+      {'type': 'youtube', 'video_id': 'not-an-id'},
+      {'type': 'protected_hls', 'manifest_url': 'http://example.test/a.m3u8'},
+      {'type': 'mock'},
+      {'type': 'future_provider'},
+    ]) {
+      expect(
+        () => ApiPlaybackDto.fromJson({
+          'provider': descriptor,
+          'expires_at': '2030-01-01T00:00:00Z',
+          'resume_seconds': 0,
+        }),
+        throwsA(isA<ServerFailure>()),
+      );
+    }
+  });
+
+  test('playback request rejects malformed resource IDs before networking',
+      () async {
+    final adapter = _Adapter((_) => (200, '{}'));
+    final result = await CandidateApiGateway(_client(adapter))
+        .authorizePlayback('../other-course', 'lecture-1');
+
+    expect(result.getLeft().toNullable(), isA<ValidationFailure>());
+    expect(adapter.requests, isEmpty);
+  });
+
   test('Firebase token provider contract injects token and device headers',
       () async {
     final adapter = _Adapter((_) => (200, '{"data":{"id":"candidate-1"}}'));
@@ -165,6 +293,8 @@ void main() {
     expect(adapter.requests.single.headers['Authorization'],
         'Bearer firebase-id-token');
     expect(adapter.requests.single.headers['X-Device-Id'], 'device-1');
+    expect(adapter.requests.single.headers['X-Installation-Secret'],
+        _InstallationSecret.secret);
   });
 
   test('lecture progress sends watched time and accepts server confirmation',
@@ -255,7 +385,10 @@ void main() {
       () async {
     final adapter = _Adapter((options) {
       if (options.path.endsWith('/profile')) {
-        return (200, '{"data":{"name":"Amina","email":"a@example.test"}}');
+        return (
+          200,
+          '{"data":{"name":"Amina","email":"a@example.test","is_newly_registered":false,"profile_complete":true,"assigned_level":1}}'
+        );
       }
       if (options.path.endsWith('/verification')) {
         return (200, '{"data":{"status":"approved","assigned_level":1}}');

@@ -1,0 +1,5 @@
+{
+  "message": "This account is already active on another device.",
+  "error": { "code": "DEVICE_SESSION_CONFLICT" },
+  "request_id": "mock-403-device"
+}

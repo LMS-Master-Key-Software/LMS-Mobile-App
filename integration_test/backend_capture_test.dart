@@ -8,7 +8,10 @@ import 'package:cources/src/features/auth/presentation/providers/session_bloc.da
 import 'package:cources/src/features/courses/data/repositories/mock_course_repository.dart';
 import 'package:cources/src/features/courses/presentation/bloc/course_bloc.dart';
 import 'package:cources/src/features/dental/presentation/bloc/candidate_cubit.dart';
+import 'package:cources/src/features/dental/presentation/bloc/candidate_api_cubit.dart';
 import 'package:cources/src/features/dental/domain/course_entitlement.dart';
+import 'package:cources/src/features/dental/data/repositories/api_candidate_backend_repository.dart';
+import 'package:cources/src/features/dental/domain/repositories/candidate_backend_repository.dart';
 import 'package:cources/src/features/learning/data/repositories/mock_learning_repository.dart';
 import 'package:cources/src/features/learning/presentation/bloc/learning_bloc.dart';
 import 'package:cources/src/features/profile/data/repositories/demo_account_requests_repository.dart';
@@ -18,6 +21,8 @@ import 'package:cources/src/features/profile/presentation/bloc/profile_cubit.dar
 import 'package:cources/src/features/study/presentation/bloc/study_cubit.dart';
 import 'package:cources/src/routing/app_router.dart';
 import 'package:cources/src/features/splash/presentation/screens/splash_screen.dart';
+import 'package:cources/src/services/api/backend_api_client.dart';
+import 'package:cources/src/services/api/candidate_api_gateway.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -32,6 +37,9 @@ import '../test/auth_test_helpers.dart';
 // state are local test-only providers; no production identity or API is used.
 const _limit = int.fromEnvironment('CAPTURE_LIMIT', defaultValue: 1000);
 const _only = String.fromEnvironment('CAPTURE_ONLY');
+const _locale = String.fromEnvironment('CAPTURE_LOCALE', defaultValue: 'en');
+const _suffix =
+    String.fromEnvironment('CAPTURE_SUFFIX', defaultValue: 'default');
 
 typedef _Case = ({int id, String name, String route, int? tab});
 
@@ -200,6 +208,8 @@ Future<void> main() async {
     await AppConfig.init();
     await EasyLocalization.ensureInitialized();
     final auth = FakeAuthRepository()..restoredUser = verifiedUser;
+    final backendClient = BackendApiClient();
+    final gateway = CandidateApiGateway(backendClient);
     final candidate = CandidateCubit();
     final tabs = CourseBloc(const MockCourseRepository());
     final output =
@@ -212,29 +222,41 @@ Future<void> main() async {
       path: 'assets/translations',
       fallbackLocale: const Locale('en'),
       saveLocale: false,
-      child: MultiBlocProvider(providers: [
-        BlocProvider<SessionBloc>(create: (_) => SessionBloc(repository: auth)),
-        BlocProvider<AuthBloc>(create: (_) => AuthBloc(repository: auth)),
-        BlocProvider<CourseBloc>.value(value: tabs),
-        BlocProvider<LearningBloc>(
-            create: (_) => LearningBloc(
-                const MockLearningRepository(), const MockCourseRepository())),
-        BlocProvider<ProfileCubit>(create: (_) => ProfileCubit()),
-        BlocProvider<CandidateCubit>.value(value: candidate),
-        BlocProvider<StudyCubit>(create: (_) => StudyCubit()),
-        BlocProvider<NotificationPreferencesCubit>(
-            create: (_) => NotificationPreferencesCubit()),
-        BlocProvider<AccountRequestsCubit>(
-            create: (_) => AccountRequestsCubit(
-                repository: const DemoAccountRequestsRepository(), demo: true)),
-      ], child: const App()),
+      startLocale: const Locale(_locale),
+      child: MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<BackendApiClient>.value(value: backendClient),
+            RepositoryProvider<CandidateApiGateway>.value(value: gateway),
+            RepositoryProvider<CandidateBackendRepository>(
+                create: (_) => ApiCandidateBackendRepository(backendClient)),
+          ],
+          child: MultiBlocProvider(providers: [
+            BlocProvider<SessionBloc>(
+                create: (_) => SessionBloc(repository: auth)),
+            BlocProvider<AuthBloc>(create: (_) => AuthBloc(repository: auth)),
+            BlocProvider<CourseBloc>.value(value: tabs),
+            BlocProvider<LearningBloc>(
+                create: (_) => LearningBloc(const MockLearningRepository(),
+                    const MockCourseRepository())),
+            BlocProvider<ProfileCubit>(create: (_) => ProfileCubit()),
+            BlocProvider<CandidateCubit>.value(value: candidate),
+            BlocProvider<CandidateApiCubit>(
+                create: (_) => CandidateApiCubit(gateway)),
+            BlocProvider<StudyCubit>(create: (_) => StudyCubit()),
+            BlocProvider<NotificationPreferencesCubit>(
+                create: (_) => NotificationPreferencesCubit(gateway: gateway)),
+            BlocProvider<AccountRequestsCubit>(
+                create: (_) => AccountRequestsCubit(
+                    repository: const DemoAccountRequestsRepository(),
+                    demo: true)),
+          ], child: const App())),
     ));
     if (_only == '12') {
       await tester.pump(const Duration(milliseconds: 1100));
       if (find.byType(SplashScreen).evaluate().isEmpty) {
         throw StateError('Splash redirected before cold-start capture');
       }
-      const filename = 'S012_splash_fixture_default.png';
+      const filename = 'S012_splash_fixture_$_suffix.png';
       final bytes = await binding.takeScreenshot(filename);
       await File('${output.path}/$filename').writeAsBytes(bytes, flush: true);
       // ignore: avoid_print
@@ -264,10 +286,13 @@ Future<void> main() async {
           tabs.add(CourseTabChanged(index));
           await tester.pumpAndSettle(const Duration(milliseconds: 100));
         }
+        if (entry.id != 12) {
+          await tester.pump(const Duration(milliseconds: 600));
+        }
         final exception = tester.takeException();
         if (exception != null) throw exception;
         final filename =
-            'S${entry.id.toString().padLeft(3, '0')}_${entry.name}_fixture_default.png';
+            'S${entry.id.toString().padLeft(3, '0')}_${entry.name}_fixture_$_suffix.png';
         final bytes = await binding.takeScreenshot(filename);
         await File('${output.path}/$filename').writeAsBytes(bytes, flush: true);
         manifest.add({
@@ -326,7 +351,7 @@ Future<void> main() async {
           final exception = tester.takeException();
           if (exception != null) throw exception;
           final filename =
-              'S${id.toString().padLeft(3, '0')}_${name}_fixture_$state.png';
+              'S${id.toString().padLeft(3, '0')}_${name}_fixture_${state}_$_suffix.png';
           final bytes = await binding.takeScreenshot(filename);
           await File('${output.path}/$filename')
               .writeAsBytes(bytes, flush: true);

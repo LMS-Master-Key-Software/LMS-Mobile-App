@@ -1,15 +1,18 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:fpdart/fpdart.dart';
 
+import '../../features/dental/domain/lecture_video.dart';
 import '../../utils/typedefs.dart';
+import '../../utils/failure.dart';
 import 'api_contract.dart';
 import 'api_dto.dart';
 import 'backend_api_client.dart';
 
 /// Typed transport contracts for proposed candidate endpoints. No endpoint
 /// here is considered live until a backend contract test verifies it.
-class CandidateApiGateway {
+class CandidateApiGateway implements LectureVideoRepository {
   const CandidateApiGateway(this.client);
   final BackendApiClient client;
 
@@ -66,39 +69,60 @@ class CandidateApiGateway {
           decode: (body) => ApiPage.parse(body, ApiCourseDto.fromJson));
 
   FutureEither<ApiCourseDto> course(String id) =>
-      client.request('GET', ApiContract.course(id),
-          decode: (body) => ApiCourseDto.fromJson(apiData(body)));
+      ApiContract.isValidResourceId(id)
+          ? client.request('GET', ApiContract.course(id),
+              decode: (body) => ApiCourseDto.fromJson(apiData(body)))
+          : _invalidResourceId();
 
   FutureEither<ApiCourseProgressDto> courseProgress(String id,
           {CancelToken? cancelToken}) =>
-      client.request('GET', ApiContract.courseProgress(id),
-          cancelToken: cancelToken,
-          decode: (body) => ApiCourseProgressDto.fromJson(apiData(body)));
+      ApiContract.isValidResourceId(id)
+          ? client.request('GET', ApiContract.courseProgress(id),
+              cancelToken: cancelToken,
+              decode: (body) => ApiCourseProgressDto.fromJson(apiData(body)))
+          : _invalidResourceId();
 
   FutureEither<ApiPage<ApiLectureDto>> lectures(String courseId,
           {int page = 1, int perPage = 50, CancelToken? cancelToken}) =>
-      client.request('GET', ApiContract.lectures(courseId),
-          query: {'page': page, 'per_page': perPage},
-          cancelToken: cancelToken,
-          decode: (body) => ApiPage.parse(body, ApiLectureDto.fromJson));
+      ApiContract.isValidResourceId(courseId)
+          ? client.request('GET', ApiContract.lectures(courseId),
+              query: {'page': page, 'per_page': perPage},
+              cancelToken: cancelToken,
+              decode: (body) => ApiPage.parse(body, ApiLectureDto.fromJson))
+          : _invalidResourceId();
 
   FutureEither<ApiLectureDto> lecture(String courseId, String lectureId,
           {CancelToken? cancelToken}) =>
-      client.request('GET', ApiContract.lecture(courseId, lectureId),
-          cancelToken: cancelToken,
-          decode: (body) => ApiLectureDto.fromJson(apiData(body)));
+      _validLecturePath(courseId, lectureId)
+          ? client.request('GET', ApiContract.lecture(courseId, lectureId),
+              cancelToken: cancelToken,
+              decode: (body) => ApiLectureDto.fromJson(apiData(body)))
+          : _invalidResourceId();
 
-  FutureEither<ApiPlaybackDto> authorizePlayback(
-          String courseId, String lectureId, {CancelToken? cancelToken}) =>
-      client.request('POST', ApiContract.playback(courseId, lectureId),
-          cancelToken: cancelToken,
-          decode: (body) => ApiPlaybackDto.fromJson(apiData(body)));
+  @override
+  FutureEither<LecturePlaybackAuthorization> authorizePlayback(
+    String courseId,
+    String lectureId, {
+    CancelToken? cancelToken,
+  }) async {
+    if (!_validLecturePath(courseId, lectureId)) return _invalidResourceId();
+    final result = await client.request(
+      'POST',
+      ApiContract.playback(courseId, lectureId),
+      cancelToken: cancelToken,
+      decode: (body) => ApiPlaybackDto.fromJson(apiData(body)),
+    );
+    return result.map((dto) => dto.authorization);
+  }
 
   FutureEither<ApiLectureProgressDto> lectureProgress(
           String courseId, String lectureId, {CancelToken? cancelToken}) =>
-      client.request('GET', ApiContract.lectureProgress(courseId, lectureId),
-          cancelToken: cancelToken,
-          decode: (body) => ApiLectureProgressDto.fromJson(apiData(body)));
+      _validLecturePath(courseId, lectureId)
+          ? client.request(
+              'GET', ApiContract.lectureProgress(courseId, lectureId),
+              cancelToken: cancelToken,
+              decode: (body) => ApiLectureProgressDto.fromJson(apiData(body)))
+          : _invalidResourceId();
 
   FutureEither<ApiLectureProgressDto> saveLectureProgress(
           String courseId, String lectureId,
@@ -106,14 +130,17 @@ class CandidateApiGateway {
           required int watchedSeconds,
           required bool completed,
           CancelToken? cancelToken}) =>
-      client.request('PUT', ApiContract.lectureProgress(courseId, lectureId),
-          data: {
-            'position_seconds': positionSeconds,
-            'watched_seconds': watchedSeconds,
-            'completed': completed
-          },
-          cancelToken: cancelToken,
-          decode: (body) => ApiLectureProgressDto.fromJson(apiData(body)));
+      _validLecturePath(courseId, lectureId)
+          ? client.request(
+              'PUT', ApiContract.lectureProgress(courseId, lectureId),
+              data: {
+                'position_seconds': positionSeconds,
+                'watched_seconds': watchedSeconds,
+                'completed': completed
+              },
+              cancelToken: cancelToken,
+              decode: (body) => ApiLectureProgressDto.fromJson(apiData(body)))
+          : _invalidResourceId();
 
   FutureEither<ApiPage<ApiQuizQuestionDto>> quizQuestions(
           String courseId, String lectureId) =>
@@ -181,8 +208,11 @@ class CandidateApiGateway {
           decode: (body) => ApiPage.parse(body, ApiAnnouncementDto.fromJson));
 
   FutureEither<ApiAnnouncementDto> announcement(String courseId, String id) =>
-      client.request('GET', ApiContract.announcement(courseId, id),
-          decode: (body) => ApiAnnouncementDto.fromJson(apiData(body)));
+      ApiContract.isValidResourceId(courseId) &&
+              ApiContract.isValidResourceId(id)
+          ? client.request('GET', ApiContract.announcement(courseId, id),
+              decode: (body) => ApiAnnouncementDto.fromJson(apiData(body)))
+          : _invalidResourceId();
 
   FutureEither<ApiPage<ApiAnnouncementDto>> announcementFeed({int page = 1}) =>
       client.request('GET', ApiContract.announcementFeed,
@@ -190,8 +220,10 @@ class CandidateApiGateway {
           decode: (body) => ApiPage.parse(body, ApiAnnouncementDto.fromJson));
 
   FutureEither<ApiAnnouncementDto> feedAnnouncement(String id) =>
-      client.request('GET', ApiContract.feedAnnouncement(id),
-          decode: (body) => ApiAnnouncementDto.fromJson(apiData(body)));
+      ApiContract.isValidResourceId(id)
+          ? client.request('GET', ApiContract.feedAnnouncement(id),
+              decode: (body) => ApiAnnouncementDto.fromJson(apiData(body)))
+          : _invalidResourceId();
 
   FutureEither<ApiPage<ApiNotificationDto>> notifications({int page = 1}) =>
       client.request('GET', ApiContract.notifications,
@@ -199,12 +231,16 @@ class CandidateApiGateway {
           decode: (body) => ApiPage.parse(body, ApiNotificationDto.fromJson));
 
   FutureEither<ApiNotificationDto> notification(String id) =>
-      client.request('GET', ApiContract.notification(id),
-          decode: (body) => ApiNotificationDto.fromJson(apiData(body)));
+      ApiContract.isValidResourceId(id)
+          ? client.request('GET', ApiContract.notification(id),
+              decode: (body) => ApiNotificationDto.fromJson(apiData(body)))
+          : _invalidResourceId();
 
   FutureEither<bool> markNotificationRead(String id) =>
-      client.request('PATCH', ApiContract.notification(id),
-          data: {'read': true}, decode: (_) => true);
+      ApiContract.isValidResourceId(id)
+          ? client.request('PATCH', ApiContract.notification(id),
+              data: {'read': true}, decode: (_) => true)
+          : _invalidResourceId();
 
   FutureEither<Map<String, Object?>> notificationPreferences() => client
       .request('GET', ApiContract.notificationPreferences, decode: apiData);
@@ -249,4 +285,11 @@ class CandidateApiGateway {
   FutureEither<Map<String, Object?>> appVersion(String platform) =>
       client.request('GET', ApiContract.appVersion,
           query: {'platform': platform}, decode: apiData);
+
+  bool _validLecturePath(String courseId, String lectureId) =>
+      ApiContract.isValidResourceId(courseId) &&
+      ApiContract.isValidResourceId(lectureId);
+
+  FutureEither<T> _invalidResourceId<T>() async =>
+      left(const ValidationFailure('Invalid course or lecture identifier.'));
 }

@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "id": "anatomy",
+      "title": "Oral anatomy and landmarks",
+      "duration_seconds": 1320,
+      "completed": true,
+      "chapter_id": "module-1",
+      "chapter_title": "Foundations",
+      "has_video": true,
+      "has_quiz": true,
+      "access_status": "active"
+    },
+    {
+      "id": "infection",
+      "title": "Infection prevention in dental care",
+      "duration_seconds": 1080,
+      "completed": false,
+      "chapter_id": "module-1",
+      "chapter_title": "Foundations",
+      "has_video": true,
+      "has_quiz": false,
+      "access_status": "active"
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 50, "total": 2 }
+}

@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "id": "foundations",
+      "title": "Dental Foundations",
+      "level": 1,
+      "entitlement_status": "active",
+      "description": "Core concepts for fellowship preparation.",
+      "lectures_count": 2
+    },
+    {
+      "id": "surgery",
+      "title": "Oral Surgery Principles",
+      "level": 2,
+      "entitlement_status": "none",
+      "description": "Case-led review of safe oral surgery principles.",
+      "lectures_count": 2
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 2 }
+}

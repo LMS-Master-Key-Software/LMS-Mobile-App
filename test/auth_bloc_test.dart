@@ -64,21 +64,6 @@ void main() {
       expect(state.failure.message, 'Invalid credentials');
     });
 
-    test('signup returns an unverified user and a verification message',
-        () async {
-      final future = bloc.stream.firstWhere((state) => state is AuthSuccess);
-      bloc.add(const SignUpRequested(
-        name: 'New Candidate',
-        email: 'new@example.com',
-        password: 'Password1',
-      ));
-
-      final state = await future as AuthSuccess;
-      expect(state.operation, AuthOperation.signup);
-      expect(state.user?.emailVerified, isFalse);
-      expect(state.email, 'new@example.com');
-    });
-
     test('email and password flows complete successfully', () async {
       final forgotFuture =
           bloc.stream.firstWhere((state) => state is AuthSuccess);

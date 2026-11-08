@@ -18,8 +18,7 @@ import 'auth_test_helpers.dart';
 void main() {
   initializeMockApiRuntime();
 
-  testWidgets('candidate demo profile and verification navigation',
-      (tester) async {
+  testWidgets('candidate demo has no self-registration action', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -39,43 +38,7 @@ void main() {
     appRouter.go(AppRoutes.candidateWelcome);
     await tester.pumpAndSettle();
     expect(find.byType(CandidateWelcomeScreen), findsOneWidget);
-    await tester.tap(find.text('Sign Up'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CandidateWelcomeScreen), findsOneWidget);
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
-    await tester.dragUntilVisible(find.text('Explore candidate demo'),
-        find.byType(Scrollable).last, const Offset(0, -220));
-    await tester.tap(find.text('Explore candidate demo'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CandidateProfileScreen), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).at(0), 'Sara Ali');
-    await tester.enterText(
-        find.byType(TextFormField).at(1), 'sara@example.test');
-    await tester.ensureVisible(find.text('Review profile'));
-    await tester.tap(find.text('Review profile'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CandidateProfileReviewScreen), findsOneWidget);
-    await tester.tap(find.text('Continue to document verification'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DocumentVerificationScreen), findsOneWidget);
-    await tester.tap(find.text('student_identity_demo.pdf').first);
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).last, const Offset(0, -450));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Submit demo document'));
-    await tester.pump(const Duration(milliseconds: 120));
-    expect(find.text('Cancel'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DocumentVerificationScreen), findsOneWidget);
-    final candidate = tester.element(find.byType(App)).read<CandidateCubit>();
-    expect(candidate.state.status, VerificationStatus.notSubmitted);
-    await tester.tap(find.text('Submit demo document'));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(find.byType(VerificationStatusScreen), findsOneWidget);
-    expect(find.text('Review pending'), findsWidgets);
+    expect(find.text('Sign Up'), findsNothing);
   });
 
   testWidgets('unassigned candidate sees level waiting state', (tester) async {
