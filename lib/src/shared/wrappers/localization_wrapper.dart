@@ -17,7 +17,11 @@ class LocalizationWrapper extends StatelessWidget {
         Locale('ar'),
       ],
       path: 'assets/translations',
+      // English always: the device language and any previously saved locale
+      // are ignored. The Arabic bundle stays shipped for a later switch.
+      startLocale: const Locale('en'),
       fallbackLocale: const Locale('en'),
+      saveLocale: false,
       child: child,
     );
   }

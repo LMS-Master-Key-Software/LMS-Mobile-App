@@ -20,8 +20,9 @@ class App extends StatelessWidget {
       title: AppBrand.displayName,
       debugShowCheckedModeBanner: false,
       theme: buildLightTheme(primaryColorHex: '#450E20'),
+      // Kept for reference but never selected: the product is light-only.
       darkTheme: buildDarkTheme(primaryColorHex: '#F0CA68'),
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.light,
       routerConfig: appRouter,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
