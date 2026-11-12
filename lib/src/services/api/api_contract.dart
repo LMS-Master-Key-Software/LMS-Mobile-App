@@ -106,17 +106,34 @@ abstract final class ApiContract {
   static String discussionReplies(String moduleId, String id) =>
       '${discussion(moduleId, id)}/replies';
 
-  /// Assessments. [scope] is `lectures`, `modules` or `levels`.
-  static String assessment(String scope, String id) =>
+  /// Legacy scoped assessment contract, retained for debug fixtures only.
+  /// [scope] is `lectures`, `modules` or `levels`.
+  static String scopedAssessment(String scope, String id) =>
       '/v1/$scope/${Uri.encodeComponent(id)}/assessment';
   static String assessmentEligibility(String scope, String id) =>
-      '${assessment(scope, id)}/eligibility';
+      '${scopedAssessment(scope, id)}/eligibility';
   static String assessmentQuestions(String scope, String id) =>
-      '${assessment(scope, id)}/questions';
-  static String assessmentAttempts(String scope, String id) =>
-      '${assessment(scope, id)}/attempts';
+      '${scopedAssessment(scope, id)}/questions';
+  static String scopedAssessmentAttempts(String scope, String id) =>
+      '${scopedAssessment(scope, id)}/attempts';
   static String assessmentAttempt(String scope, String id, String attemptId) =>
-      '${assessmentAttempts(scope, id)}/${Uri.encodeComponent(attemptId)}';
+      '${scopedAssessmentAttempts(scope, id)}/${Uri.encodeComponent(attemptId)}';
+
+  /// Candidate assessment attempt lifecycle.
+  static String assessment(String assessmentId) =>
+      '/v1/assessments/${Uri.encodeComponent(assessmentId)}';
+  static String assessmentAttempts(String assessmentId) =>
+      '${assessment(assessmentId)}/attempts';
+  static String attempt(String attemptId) =>
+      '/v1/attempts/${Uri.encodeComponent(attemptId)}';
+  static String attemptAnswer(String attemptId, int questionId) =>
+      '${attempt(attemptId)}/answers/$questionId';
+  static String attemptSubmit(String attemptId) =>
+      '${attempt(attemptId)}/submit';
+  static String attemptResult(String attemptId) =>
+      '${attempt(attemptId)}/result';
+  static String attemptReview(String attemptId) =>
+      '${attempt(attemptId)}/review';
 
   /// Certificates.
   static const certificates = '/v1/candidate/certificates';

@@ -71,7 +71,9 @@ the client side.
 | `5xx` | Generic server message + retry |
 
 Recognised codes: `PASSWORD_CHANGE_REQUIRED`, `CONTENT_LOCKED`,
-`DEVICE_SESSION_CONFLICT`, `PLAYBACK_AUTHORIZATION_EXPIRED`.
+`DEVICE_SESSION_CONFLICT`, `PLAYBACK_AUTHORIZATION_EXPIRED`,
+`ASSESSMENT_NOT_ELIGIBLE`, `ATTEMPT_LIMIT_REACHED`, `ATTEMPT_EXPIRED`,
+`ATTEMPT_ALREADY_SUBMITTED`, `REVIEW_NOT_AVAILABLE`.
 
 ### Types that bite
 
@@ -346,101 +348,200 @@ Same object with `replies` populated (each reply uses the comment shape).
 
 ---
 
-## 7. Assessments — lecture quiz, module exam, level final exam
+## 7. Candidate assessments — attempt-scoped contract
 
-One contract, three scopes. `{scope}` ∈ `lectures` · `modules` · `levels`.
+The Flutter app now uses the attempt-scoped assessment contract below. The older
+`/v1/{scope}/{id}/assessment/*` endpoints are retained only as a legacy
+compatibility path; new assessments must use these routes.
 
-### `GET /v1/{scope}/{id}/assessment/eligibility`
+### Assessment identity
+
+Assessment ids must be discoverable before the app can open one:
+
+| Source | Required field | Accepted fallback |
+|---|---|---|
+| `GET /v1/candidate/learning` → level | `final_exam_assessment_id` | `assessment_id` |
+| `GET /v1/candidate/learning` → module | `exam_assessment_id` | `assessment_id` |
+| Lecture list/detail | `quiz_assessment_id` | `assessment_id` |
+
+Assessment and attempt ids are JSON strings. Question ids and option ids in the
+new contract are integers; the example below uses numeric ids because the client
+keys answer payloads on them.
+
+### `GET /v1/assessments/{assessment}`
 
 ```json
 {
   "data": {
-    "eligible": true,
-    "reason": null,
+    "id": "9",
+    "title": "Level 1 final exam",
+    "type": "level_final",
+    "duration_minutes": 45,
+    "pass_score": "70.00",
     "attempts_used": 1,
-    "attempts_allowed": 3,
-    "pass_score": 70,
-    "question_count": 2,
-    "time_limit_minutes": 15,
-    "next_attempt_at": null,
-    "last_result": {
-      "attempt_id": "att_prev_1",
-      "score": 1,
-      "total": 2,
-      "passed": false,
-      "pass_score": 70,
-      "submitted_at": "2026-11-03T14:10:00Z",
-      "answers": [],
-      "certificate_id": null
-    }
+    "attempts_remaining": null,
+    "can_start": true,
+    "last_attempt_id": "55",
+    "review_policy": "after_pass_or_exhausted"
   }
 }
 ```
 
-When `eligible` is false, `reason` is shown verbatim to the candidate.
-`attempts_allowed: null` means unlimited.
+`type` is `lecture_quiz`, `module_exam`, or `level_final`.
+`attempts_remaining: null` means **unknown**, not unlimited. `can_start` is the
+server's authorization decision; the client does not infer it from the numeric
+fields. `review_policy` is `after_pass_or_exhausted` or `never`.
 
-### `GET /v1/{scope}/{id}/assessment/questions`
+### `POST /v1/assessments/{assessment}/attempts`
 
-```json
-{
-  "data": [
-    {
-      "id": "q1",
-      "prompt": "Which tooth surface faces the tongue?",
-      "multi_select": false,
-      "options": [
-        { "id": "q1_a", "label": "Lingual" },
-        { "id": "q1_b", "label": "Buccal" },
-        { "id": "q1_c", "label": "Occlusal" }
-      ]
-    }
-  ],
-  "meta": { "current_page": 1, "last_page": 1, "per_page": 50, "total": 1 }
-}
-```
-
-⚠️ **Every option must carry a stable `id`** — the client submits option ids.
-At least two options per question. **Never include the correct answer here.**
-
-### `POST /v1/{scope}/{id}/assessment/attempts`
-
-```json
-{ "answers": { "q1": "q1_a", "q2": "q2_b" } }
-```
+Idempotent start/resume. Return the existing `in_progress` attempt when one
+exists, otherwise create one. `200` for resume and `201` for a new attempt are
+both accepted.
 
 ```json
 {
   "data": {
-    "attempt_id": "att_01JBXC",
-    "score": 2,
-    "total": 2,
-    "passed": true,
-    "pass_score": 70,
-    "submitted_at": "2026-11-06T09:15:00Z",
-    "certificate_id": "cert_lvl_1",
-    "answers": [
+    "id": "55",
+    "assessment_id": "9",
+    "status": "in_progress",
+    "started_at": "2026-11-09T10:00:00Z",
+    "expires_at": "2026-11-09T10:45:00Z",
+    "submitted_at": null,
+    "graded_at": null,
+    "questions": [
       {
-        "question_id": "q1",
+        "id": "snapshot-1",
+        "question_id": 77,
         "prompt": "Which tooth surface faces the tongue?",
-        "selected_option_id": "q1_a",
-        "correct_option_id": "q1_a",
-        "correct": true,
-        "explanation": "The lingual surface faces the tongue."
+        "options": [
+          { "id": 101, "label": "Lingual" },
+          { "id": 102, "label": "Buccal" }
+        ]
+      }
+    ],
+    "answers": [
+      { "question_id": 77, "selected_option_ids": [101] }
+    ]
+  }
+}
+```
+
+`questions[].id` is the immutable attempt-snapshot id. `question_id` is the
+original question id and **must be present**; all answer URLs and answer maps
+use `question_id`, never the snapshot id. Never include correctness fields or
+correct answers in this payload. `expires_at: null` means untimed.
+
+If the attempt is already submitted, return the submitted attempt so the client
+can route to the result screen. Do not create a second attempt.
+
+### `GET /v1/attempts/{attempt}`
+
+Returns the same attempt object. This is the authoritative reload after resume,
+timeout, or a stale attempt view.
+
+### `PUT /v1/attempts/{attempt}/answers/{question}`
+
+```json
+{ "selected_option_ids": [123] }
+```
+
+`question` is the original `questions[].question_id`. The app is single-choice
+today, so the array contains exactly one option id. A 2xx response body is
+ignored. Answers remain editable until submit; `409 ATTEMPT_ALREADY_SUBMITTED`
+after submission.
+
+### `POST /v1/attempts/{attempt}/submit`
+
+Idempotent. The client sends no answers here; the server grades the persisted
+answers. A 2xx body is ignored. Calling submit again must not create another
+attempt or fail destructively. `expires_at` is authoritative: the client
+auto-submits when it passes, but the server must also reject late answer writes
+and grade the last persisted answers.
+
+### `GET /v1/attempts/{attempt}/result`
+
+```json
+{
+  "data": {
+    "attempt_id": "55",
+    "status": "graded",
+    "passed": true,
+    "percentage": "87.50",
+    "score": 7,
+    "total": 8,
+    "pass_score": "70.00",
+    "submitted_at": "2026-11-09T10:40:00Z",
+    "graded_at": "2026-11-09T10:40:02Z",
+    "certificate_id": "cert_lvl_1",
+    "review_available": true
+  }
+}
+```
+
+Grading and the pass decision are server-owned. `percentage` may be a JSON
+string or number. `review_available` is the server's final decision; the client
+also handles a locked review response.
+
+### `GET /v1/attempts/{attempt}/review`
+
+```json
+{
+  "data": {
+    "attempt_id": "55",
+    "review_policy": "after_pass_or_exhausted",
+    "questions": [
+      {
+        "question_id": 77,
+        "prompt": "Which tooth surface faces the tongue?",
+        "selected_option_ids": [101],
+        "correct_option_ids": [101],
+        "is_correct": true,
+        "explanation": "The lingual surface faces the tongue.",
+        "options": [
+          { "id": 101, "label": "Lingual", "is_correct": true },
+          { "id": 102, "label": "Buccal", "is_correct": false }
+        ]
       }
     ]
   }
 }
 ```
 
-Grading and the pass decision are **server-owned**; the app only renders them.
-`certificate_id` is set when passing issued a certificate. `429` when the
-attempt limit or cooldown is hit.
+Correct answers may be revealed **only** here, and only when policy allows.
+When review is locked return:
 
-### `GET /v1/{scope}/{id}/assessment/attempts/{attempt}`
+```json
+{
+  "message": "Review is not available for this attempt.",
+  "error": { "code": "REVIEW_NOT_AVAILABLE" }
+}
+```
 
-The same result object, for reviewing a past attempt. This is the only place
-correct answers may be revealed.
+with status `409`. The app renders a locked state, not an error or a result.
+
+### Assessment error codes
+
+| Code | Meaning |
+|---|---|
+| `ASSESSMENT_NOT_ELIGIBLE` | Candidate is not authorized to start |
+| `ATTEMPT_LIMIT_REACHED` | No attempts remain / cooldown active |
+| `ATTEMPT_EXPIRED` | Server deadline passed; answers are locked |
+| `ATTEMPT_ALREADY_SUBMITTED` | Attempt is no longer editable |
+| `REVIEW_NOT_AVAILABLE` | Review policy forbids access; render locked |
+
+Add these to the recognised codes in section 1. Existing HTTP semantics apply:
+`403` for authorization, `404` for missing resources, `409` for lifecycle
+conflicts, `429` for throttling, and `5xx` for retryable failures.
+
+### Non-negotiable backend rules
+
+1. Start and submit are idempotent.
+2. Never reveal correct answers in assessment or attempt responses.
+3. Use `question_id` for answer storage, not the snapshot id.
+4. Treat `expires_at` as authoritative for both answer writes and grading.
+5. `attempts_remaining: null` is unknown authorization, not unlimited.
+6. Review is allowed only under the assessment's `review_policy`.
+7. Enforce active enrollment in the level that owns the assessment.
 
 ---
 
@@ -589,7 +690,9 @@ need an answer before the backend is built:
 | Layer | File |
 |---|---|
 | Endpoint paths | `lib/src/services/api/api_contract.dart` |
-| DTOs + defensive parsing | `lib/src/services/api/academy_dto.dart` |
+| Assessment DTOs + defensive parsing | `lib/src/features/assessments/data/models/assessment_models.dart` |
+| Assessment repository | `lib/src/features/assessments/data/repositories/api_assessment_repository.dart` |
+| Academy DTOs + defensive parsing | `lib/src/services/api/academy_dto.dart` |
 | Repository contracts | `lib/src/features/dental/domain/repositories/academy_repositories.dart` |
 | Real implementations | `lib/src/features/dental/data/repositories/api_academy_repositories.dart` |
 | Mock implementations | `lib/src/features/dental/data/repositories/mock_academy_repositories.dart` |

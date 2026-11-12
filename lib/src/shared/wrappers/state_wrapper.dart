@@ -14,6 +14,7 @@ import '../../features/dental/presentation/bloc/candidate_cubit.dart';
 import '../../features/dental/presentation/bloc/candidate_api_cubit.dart';
 import '../../features/profile/presentation/bloc/notification_preferences_cubit.dart';
 import '../../features/profile/presentation/bloc/account_requests_cubit.dart';
+import '../../features/settings/presentation/bloc/theme_cubit.dart';
 import '../../features/profile/domain/repositories/account_requests_repository.dart';
 import '../../features/profile/data/repositories/api_account_requests_repository.dart';
 import '../../features/profile/data/repositories/demo_account_requests_repository.dart';
@@ -35,6 +36,8 @@ import '../../features/dental/presentation/bloc/assessment_cubit.dart';
 import '../../features/dental/presentation/bloc/certificates_cubit.dart';
 import '../../features/dental/presentation/bloc/notifications_cubit.dart';
 import '../../features/dental/presentation/bloc/device_session_cubit.dart';
+import '../../features/assessments/domain/repositories/assessment_repository.dart';
+import '../../features/assessments/data/repositories/api_assessment_repository.dart';
 
 /// True when the app should read fixtures instead of calling the API.
 ///
@@ -47,11 +50,13 @@ bool _mock(BuildContext context) =>
 class StateWrapper extends StatelessWidget {
   final Widget child;
   final AuthRepository? authRepository;
+  final ThemeMode initialThemeMode;
 
   const StateWrapper({
     super.key,
     required this.child,
     this.authRepository,
+    this.initialThemeMode = ThemeMode.light,
   });
 
   @override
@@ -66,6 +71,10 @@ class StateWrapper extends StatelessWidget {
               AuthRepositoryImpl(remoteDataSource: LaravelAuthDataSource()),
         ),
         RepositoryProvider<BackendApiClient>(create: (_) => BackendApiClient()),
+        RepositoryProvider<AssessmentRepository>(
+          create: (context) =>
+              ApiAssessmentRepository(context.read<BackendApiClient>()),
+        ),
         RepositoryProvider<CandidateApiGateway>(
             create: (context) =>
                 CandidateApiGateway(context.read<BackendApiClient>())),
@@ -132,6 +141,10 @@ class StateWrapper extends StatelessWidget {
       ],
       child: MultiBlocProvider(
         providers: [
+          BlocProvider<ThemeCubit>(
+            create: (_) => ThemeCubit(initialThemeMode: initialThemeMode),
+            lazy: false,
+          ),
           BlocProvider<SessionBloc>(
             create: (context) => SessionBloc(
               repository: context.read<AuthRepository>(),

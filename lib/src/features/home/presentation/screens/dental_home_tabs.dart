@@ -7,6 +7,7 @@ import 'package:cources/src/features/dental/presentation/bloc/candidate_api_cubi
 import 'package:cources/src/services/api/api_dto.dart';
 import 'package:cources/src/services/api/api_runtime.dart';
 import 'package:cources/src/features/learning/presentation/widgets/medical_ui.dart';
+import 'package:cources/src/features/profile/presentation/widgets/profile_preferences_section.dart';
 
 class DentalHomeTab extends StatelessWidget {
   const DentalHomeTab({super.key});
@@ -341,6 +342,7 @@ class DentalProfileTab extends StatelessWidget {
         MedicalHeading(s.name.isEmpty ? 'medical.guest_student'.tr() : s.name),
         if (s.email.isNotEmpty) Text(s.email),
       ])),
+      const ProfilePreferencesSection(),
       const _Link('dental.edit', 'editProfile', Icons.edit_outlined),
       const _Link('dental.myLevel', 'myLevel', Icons.layers_outlined),
       const _Link(

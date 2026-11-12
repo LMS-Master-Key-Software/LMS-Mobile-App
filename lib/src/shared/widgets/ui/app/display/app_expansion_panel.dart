@@ -127,7 +127,7 @@ class _AppExpansionPanelState extends State<AppExpansionPanel>
               parent: _controller,
               curve: AppCurves.decelerate,
             ),
-            alignment: Alignment.topLeft,
+            alignment: AlignmentDirectional.topStart,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.md,

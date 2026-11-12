@@ -11,6 +11,14 @@ sealed class Failure extends Equatable {
   final Object? error;
   final String? requestId;
 
+  /// Machine code from the API error envelope, when available.
+  ///
+  /// Example: `REVIEW_NOT_AVAILABLE` on a 409 assessment review response.
+  String? get code {
+    final failureError = error;
+    return failureError is DioException ? _responseCode(failureError) : null;
+  }
+
   /// Maps thrown objects into a typed [Failure] for railway-style APIs.
   factory Failure.fromException(Object error, [StackTrace? stackTrace]) {
     if (error is Failure) return error;

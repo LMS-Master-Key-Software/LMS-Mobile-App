@@ -70,9 +70,9 @@ class AppChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: AppDurations.fast,
         curve: AppCurves.decelerate,
-        padding: EdgeInsets.only(
-          left: avatar != null ? AppSpacing.xs : AppSpacing.md,
-          right: onDeleted != null ? AppSpacing.xs : AppSpacing.md,
+        padding: EdgeInsetsDirectional.only(
+          start: avatar != null ? AppSpacing.xs : AppSpacing.md,
+          end: onDeleted != null ? AppSpacing.xs : AppSpacing.md,
           top: AppSpacing.xs,
           bottom: AppSpacing.xs,
         ),

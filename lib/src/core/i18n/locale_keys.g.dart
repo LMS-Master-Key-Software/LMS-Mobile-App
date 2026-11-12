@@ -1029,6 +1029,13 @@ class CodegenLoader extends AssetLoader {
       "country": "Country (optional)",
       "city": "City (optional)"
     },
+    "preferences": {
+      "title": "Preferences",
+      "darkMode": "Dark mode",
+      "on": "On",
+      "off": "Off",
+      "language": "Language"
+    },
     "legal": {
       "terms_title": "Terms of Use",
       "privacy_title": "Privacy Policy",
@@ -1055,6 +1062,46 @@ class CodegenLoader extends AssetLoader {
           "You may request profile corrections or account support through program administration. Some records must be retained for academic and compliance purposes.",
       "review_notice":
           "This in-app summary is provided for demonstration. Replace it with approved legal copy before public release."
+    },
+    "assessment": {
+      "title": "Assessment",
+      "typeLectureQuiz": "Lecture quiz",
+      "typeModuleExam": "Module exam",
+      "typeLevelFinal": "Level final exam",
+      "untimed": "No time limit",
+      "instructions": "Instructions",
+      "notEligible": "This assessment is not available for your account yet.",
+      "authorizationNotice":
+          "Eligibility and attempts are controlled by the server and your enrolment.",
+      "managedByEnrollment": "Managed by your enrolment",
+      "viewLastResult": "View last result",
+      "start": "Start assessment",
+      "submitConfirmTitle": "Submit assessment?",
+      "submitWithUnanswered":
+          "You have {} unanswered questions. Submit anyway?",
+      "submitConfirmBody": "You cannot change your answers after submission.",
+      "submit": "Submit",
+      "unavailable": "Assessment unavailable",
+      "noQuestions": "The server returned no questions for this attempt.",
+      "savingAnswer": "Saving answer...",
+      "timeExpired": "Time is up. Your saved answers are being submitted.",
+      "answeredCount": "Answered {} of {}",
+      "result": "Assessment result",
+      "reviewLocked":
+          "Answer review is not available for this attempt under the assessment policy.",
+      "certificateIssued": "A certificate was issued for this result.",
+      "backToOverview": "Back to assessment",
+      "selectedAnswer": "Your answer",
+      "correctAnswer": "Correct answer",
+      "yourAnswer": "Your answer",
+      "reviewUnavailable": "Review unavailable",
+      "locked": "Assessment locked",
+      "accessRestricted": "Your account cannot open this assessment.",
+      "notFound": "This assessment could not be found.",
+      "offline":
+          "The server could not be reached. Check your connection and try again.",
+      "conflict": "The attempt state changed. Reload the assessment.",
+      "tooManyAttempts": "You have reached the attempt limit. Try again later."
     }
   };
   static const Map<String, dynamic> _ar = {
@@ -2041,6 +2088,13 @@ class CodegenLoader extends AssetLoader {
       "country": "الدولة (اختياري)",
       "city": "المدينة (اختياري)"
     },
+    "preferences": {
+      "title": "التفضيلات",
+      "darkMode": "الوضع الليلي",
+      "on": "مفعّل",
+      "off": "غير مفعّل",
+      "language": "اللغة"
+    },
     "legal": {
       "terms_title": "شروط الاستخدام",
       "privacy_title": "سياسة الخصوصية",
@@ -2067,6 +2121,43 @@ class CodegenLoader extends AssetLoader {
           "يمكنك طلب تصحيح الملف الشخصي أو دعم الحساب عبر إدارة البرنامج. يجب الاحتفاظ ببعض السجلات لأغراض أكاديمية وتنظيمية.",
       "review_notice":
           "هذا الملخص داخل التطبيق مخصص للعرض التجريبي. استبدله بنسخة قانونية معتمدة قبل الإطلاق العام."
+    },
+    "assessment": {
+      "title": "التقييم",
+      "typeLectureQuiz": "اختبار المحاضرة",
+      "typeModuleExam": "امتحان الموديول",
+      "typeLevelFinal": "امتحان المستوى النهائي",
+      "untimed": "بدون حد زمني",
+      "instructions": "التعليمات",
+      "notEligible": "هذا التقييم غير متاح لحسابك الآن.",
+      "authorizationNotice": "الصلاحية وعدد المحاولات يحددهما الخادم وتسجيلك.",
+      "managedByEnrollment": "يديرها تسجيلك",
+      "viewLastResult": "عرض آخر نتيجة",
+      "start": "ابدأ التقييم",
+      "submitConfirmTitle": "تسليم التقييم؟",
+      "submitWithUnanswered": "لديك {} أسئلة بدون إجابة. هل تريد التسليم؟",
+      "submitConfirmBody": "لا يمكن تعديل الإجابات بعد التسليم.",
+      "submit": "تسليم",
+      "unavailable": "التقييم غير متاح",
+      "noQuestions": "لم يُرجع الخادم أسئلة لهذه المحاولة.",
+      "savingAnswer": "جارٍ حفظ الإجابة...",
+      "timeExpired": "انتهى وقت المحاولة. يتم تسليم إجاباتك المحفوظة.",
+      "answeredCount": "تمت الإجابة عن {} من {}",
+      "result": "نتيجة التقييم",
+      "reviewLocked":
+          "مراجعة الإجابات غير متاحة لهذه المحاولة حسب سياسة التقييم.",
+      "certificateIssued": "تم إصدار شهادة لهذه النتيجة.",
+      "backToOverview": "العودة إلى التقييم",
+      "selectedAnswer": "إجابتك",
+      "correctAnswer": "الإجابة الصحيحة",
+      "yourAnswer": "إجابتك",
+      "reviewUnavailable": "المراجعة غير متاحة",
+      "locked": "التقييم مقفول",
+      "accessRestricted": "حسابك غير مسموح له بهذا التقييم.",
+      "notFound": "التقييم غير موجود.",
+      "offline": "تعذر الاتصال بالخادم. راجع اتصالك وحاول مجددًا.",
+      "conflict": "تغيّرت حالة المحاولة. أعد تحميل الصفحة.",
+      "tooManyAttempts": "وصلت إلى حد المحاولات. حاول لاحقًا."
     }
   };
   static const Map<String, Map<String, dynamic>> mapLocales = {

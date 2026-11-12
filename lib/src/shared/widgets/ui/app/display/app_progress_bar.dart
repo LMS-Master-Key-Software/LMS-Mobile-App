@@ -54,7 +54,7 @@ class AppProgressBar extends StatelessWidget {
               ColoredBox(color: track),
               FractionallySizedBox(
                 widthFactor: value!.clamp(0.0, 1.0),
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: ColoredBox(color: fill),
               ),
             ],

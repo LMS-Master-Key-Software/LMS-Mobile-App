@@ -107,7 +107,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
           vertical: AppSpacing.ms,
         ),
         prefix: Padding(
-          padding: EdgeInsets.only(left: AppSpacing.sm),
+          padding: EdgeInsetsDirectional.only(start: AppSpacing.sm),
           child: Icon(
             CupertinoIcons.search,
             size: 18.sp,
@@ -116,7 +116,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
         ),
         suffix: hasText
             ? CupertinoButton(
-                padding: EdgeInsets.only(right: AppSpacing.xs),
+                padding: EdgeInsetsDirectional.only(end: AppSpacing.xs),
                 minimumSize: Size.zero,
                 onPressed: _clear,
                 child: Icon(

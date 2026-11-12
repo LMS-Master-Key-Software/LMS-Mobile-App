@@ -55,7 +55,7 @@ class _AppPasswordFieldState extends State<AppPasswordField> {
 
     final toggle = useCupertino
         ? CupertinoButton(
-            padding: EdgeInsets.only(right: AppSpacing.sm),
+            padding: EdgeInsetsDirectional.only(end: AppSpacing.sm),
             minimumSize: Size.zero,
             onPressed: () => setState(() => _obscure = !_obscure),
             child: Icon(

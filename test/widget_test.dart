@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:cources/src/app.dart';
+import 'package:cources/src/features/settings/presentation/bloc/theme_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,7 +23,10 @@ void main() {
       path: 'assets/translations',
       fallbackLocale: const Locale('en'),
       saveLocale: false,
-      child: const App(),
+      child: BlocProvider<ThemeCubit>(
+        create: (_) => ThemeCubit(),
+        child: const App(),
+      ),
     ));
 
     // Verify that our base app builds successfully.

@@ -20,6 +20,7 @@ import 'package:cources/src/features/profile/presentation/bloc/notification_pref
 import 'package:cources/src/features/profile/presentation/bloc/profile_cubit.dart';
 import 'package:cources/src/features/study/presentation/bloc/study_cubit.dart';
 import 'package:cources/src/routing/app_router.dart';
+import 'package:cources/src/features/settings/presentation/bloc/theme_cubit.dart';
 import 'package:cources/src/features/splash/presentation/screens/splash_screen.dart';
 import 'package:cources/src/services/api/backend_api_client.dart';
 import 'package:cources/src/services/api/candidate_api_gateway.dart';
@@ -38,6 +39,7 @@ import '../test/auth_test_helpers.dart';
 const _limit = int.fromEnvironment('CAPTURE_LIMIT', defaultValue: 1000);
 const _only = String.fromEnvironment('CAPTURE_ONLY');
 const _locale = String.fromEnvironment('CAPTURE_LOCALE', defaultValue: 'en');
+const _theme = String.fromEnvironment('CAPTURE_THEME', defaultValue: 'light');
 const _suffix =
     String.fromEnvironment('CAPTURE_SUFFIX', defaultValue: 'default');
 
@@ -230,26 +232,37 @@ Future<void> main() async {
             RepositoryProvider<CandidateBackendRepository>(
                 create: (_) => ApiCandidateBackendRepository(backendClient)),
           ],
-          child: MultiBlocProvider(providers: [
-            BlocProvider<SessionBloc>(
-                create: (_) => SessionBloc(repository: auth)),
-            BlocProvider<AuthBloc>(create: (_) => AuthBloc(repository: auth)),
-            BlocProvider<CourseBloc>.value(value: tabs),
-            BlocProvider<LearningBloc>(
-                create: (_) => LearningBloc(const MockLearningRepository(),
-                    const MockCourseRepository())),
-            BlocProvider<ProfileCubit>(create: (_) => ProfileCubit()),
-            BlocProvider<CandidateCubit>.value(value: candidate),
-            BlocProvider<CandidateApiCubit>(
-                create: (_) => CandidateApiCubit(gateway)),
-            BlocProvider<StudyCubit>(create: (_) => StudyCubit()),
-            BlocProvider<NotificationPreferencesCubit>(
-                create: (_) => NotificationPreferencesCubit(gateway: gateway)),
-            BlocProvider<AccountRequestsCubit>(
-                create: (_) => AccountRequestsCubit(
-                    repository: const DemoAccountRequestsRepository(),
-                    demo: true)),
-          ], child: const App())),
+          child: MultiBlocProvider(
+              providers: [
+                BlocProvider<SessionBloc>(
+                    create: (_) => SessionBloc(repository: auth)),
+                BlocProvider<AuthBloc>(
+                    create: (_) => AuthBloc(repository: auth)),
+                BlocProvider<CourseBloc>.value(value: tabs),
+                BlocProvider<LearningBloc>(
+                    create: (_) => LearningBloc(const MockLearningRepository(),
+                        const MockCourseRepository())),
+                BlocProvider<ProfileCubit>(create: (_) => ProfileCubit()),
+                BlocProvider<CandidateCubit>.value(value: candidate),
+                BlocProvider<CandidateApiCubit>(
+                    create: (_) => CandidateApiCubit(gateway)),
+                BlocProvider<StudyCubit>(create: (_) => StudyCubit()),
+                BlocProvider<NotificationPreferencesCubit>(
+                    create: (_) =>
+                        NotificationPreferencesCubit(gateway: gateway)),
+                BlocProvider<AccountRequestsCubit>(
+                    create: (_) => AccountRequestsCubit(
+                        repository: const DemoAccountRequestsRepository(),
+                        demo: true)),
+              ],
+              child: BlocProvider<ThemeCubit>(
+                create: (_) => ThemeCubit(
+                  initialThemeMode:
+                      _theme == 'dark' ? ThemeMode.dark : ThemeMode.light,
+                ),
+                lazy: false,
+                child: const App(),
+              ))),
     ));
     if (_only == '12') {
       await tester.pump(const Duration(milliseconds: 1100));
@@ -269,6 +282,49 @@ Future<void> main() async {
     candidate.activateDemoCourse('foundations');
     candidate.savePosition('anatomy', 90);
     candidate.submitQuiz('anatomy', [0, 1]);
+
+    if (_only == 'settings') {
+      Future<void> capture(String filename) async {
+        await tester.pumpAndSettle(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 300));
+        final exception = tester.takeException();
+        if (exception != null) throw exception;
+        final bytes = await binding.takeScreenshot(filename);
+        await File('${output.path}/$filename').writeAsBytes(bytes, flush: true);
+        // ignore: avoid_print
+        print('CAPTURED $filename');
+      }
+
+      appRouter.go('/');
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      tabs.add(const CourseTabChanged(4));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+
+      final appContext = tester.element(find.byType(App));
+      final theme = appContext.read<ThemeCubit>();
+
+      await theme.setDarkMode(false);
+      await appContext.setLocale(const Locale('en'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+
+      await capture('profile_prefs_light_en.png');
+
+      await theme.setDarkMode(true);
+      await capture('profile_prefs_dark_en.png');
+
+      await theme.setDarkMode(false);
+      await appContext.setLocale(const Locale('ar'));
+      await capture('profile_prefs_light_ar.png');
+
+      await theme.setDarkMode(true);
+      await capture('profile_prefs_dark_ar.png');
+
+      await theme.setDarkMode(false);
+      await appContext.setLocale(const Locale('en'));
+      await auth.dispose();
+      return;
+    }
+
     for (final entry in _cases
         .where((item) => _only.isEmpty || _only == item.id.toString())
         .take(_limit)) {

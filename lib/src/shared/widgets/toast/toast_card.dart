@@ -43,7 +43,7 @@ class ToastCard extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         leading: Padding(
-          padding: const EdgeInsets.only(left: 10),
+          padding: const EdgeInsetsDirectional.only(start: 10),
           child: leading,
         ),
         trailing: trailing,

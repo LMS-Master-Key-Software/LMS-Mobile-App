@@ -13,6 +13,7 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = context.locale;
     final tab = context.select((CourseBloc bloc) => bloc.state.tabIndex);
     if (GoRouterState.of(context).uri.queryParameters['tab'] == 'learning' &&
         tab != 1) {
@@ -85,7 +86,7 @@ class HomePage extends StatelessWidget {
             );
           },
           child: KeyedSubtree(
-            key: ValueKey(selectedIndex),
+            key: ValueKey('$selectedIndex-${locale.languageCode}'),
             child: pages[selectedIndex],
           ),
         ),

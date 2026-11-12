@@ -132,8 +132,10 @@ class CommentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final pending = comment.moderationStatus == ModerationStatus.pending;
     return Padding(
-      padding:
-          EdgeInsets.only(left: depth * AppSpacing.lg, bottom: AppSpacing.sm),
+      padding: EdgeInsetsDirectional.only(
+        start: depth * AppSpacing.lg,
+        bottom: AppSpacing.sm,
+      ),
       child: MedicalPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

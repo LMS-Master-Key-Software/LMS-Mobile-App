@@ -131,6 +131,11 @@ abstract final class AppRoutes {
       '/dental/module/:module/discussions/:thread';
   static const String moduleExam = '/dental/module/:module/exam';
   static const String levelExam = '/dental/level-exam/:level';
+  static const String candidateAssessment = '/assessments/:assessment';
+  static const String candidateAssessmentResult =
+      '/assessments/:assessment/attempts/:attempt/result';
+  static const String candidateAssessmentReview =
+      '/assessments/:assessment/attempts/:attempt/review';
   static const String certificates = '/academy/certificates';
   static const String certificateViewer = '/academy/certificates/:id';
   static const String notificationsInbox = '/academy/notifications';

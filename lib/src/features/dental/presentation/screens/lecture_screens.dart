@@ -442,11 +442,15 @@ class _RemoteDentalLectureState extends State<_RemoteDentalLecture> {
               AppButton(
                   label: 'dental.lectureQuiz'.tr(),
                   variant: ButtonVariant.outline,
-                  onPressed: () =>
-                      context.pushNamed('dentalQuiz', pathParameters: {
-                        'module': widget.moduleId,
-                        'lecture': data.id,
-                      })),
+                  onPressed: () => data.quizAssessmentId == null
+                      ? context.pushNamed('dentalQuiz', pathParameters: {
+                          'module': widget.moduleId,
+                          'lecture': data.id,
+                        })
+                      : context
+                          .pushNamed('candidateAssessment', pathParameters: {
+                          'assessment': data.quizAssessmentId!,
+                        })),
             AppButton(
                 label: 'dental.lectureAsk'.tr(),
                 variant: ButtonVariant.outline,

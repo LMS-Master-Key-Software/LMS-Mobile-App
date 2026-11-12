@@ -213,6 +213,7 @@ class LevelDto {
     this.completedModules = 0,
     this.totalModules = 0,
     this.hasFinalExam = false,
+    this.finalExamAssessmentId,
   });
 
   final String id;
@@ -225,6 +226,7 @@ class LevelDto {
   final int completedModules;
   final int totalModules;
   final bool hasFinalExam;
+  final String? finalExamAssessmentId;
 
   factory LevelDto.fromJson(Object? body) {
     final json = apiObject(body);
@@ -241,6 +243,8 @@ class LevelDto {
       completedModules: optionalInt(json, 'completed_modules') ?? 0,
       totalModules: optionalInt(json, 'total_modules') ?? 0,
       hasFinalExam: optionalBool(json, 'has_final_exam'),
+      finalExamAssessmentId: optionalString(json, 'final_exam_assessment_id') ??
+          optionalString(json, 'assessment_id'),
     );
   }
 }
@@ -256,6 +260,7 @@ class ModuleDto {
     this.completedLectures = 0,
     this.totalLectures = 0,
     this.hasExam = false,
+    this.examAssessmentId,
   });
 
   final String id;
@@ -267,6 +272,7 @@ class ModuleDto {
   final int completedLectures;
   final int totalLectures;
   final bool hasExam;
+  final String? examAssessmentId;
 
   factory ModuleDto.fromJson(Object? body) {
     final json = apiObject(body);
@@ -282,6 +288,8 @@ class ModuleDto {
       completedLectures: optionalInt(json, 'completed_lectures') ?? 0,
       totalLectures: optionalInt(json, 'total_lectures') ?? 0,
       hasExam: optionalBool(json, 'has_exam'),
+      examAssessmentId: optionalString(json, 'exam_assessment_id') ??
+          optionalString(json, 'assessment_id'),
     );
   }
 }
@@ -297,6 +305,7 @@ class LectureSummaryDto {
     this.hasVideo = true,
     this.hasQuiz = false,
     this.attachmentsCount = 0,
+    this.quizAssessmentId,
   });
 
   final String id;
@@ -308,6 +317,7 @@ class LectureSummaryDto {
   final bool hasVideo;
   final bool hasQuiz;
   final int attachmentsCount;
+  final String? quizAssessmentId;
 
   factory LectureSummaryDto.fromJson(Object? body) {
     final json = apiObject(body);
@@ -321,6 +331,8 @@ class LectureSummaryDto {
       hasVideo: optionalBool(json, 'has_video', fallback: true),
       hasQuiz: optionalBool(json, 'has_quiz'),
       attachmentsCount: optionalInt(json, 'attachments_count') ?? 0,
+      quizAssessmentId: optionalString(json, 'quiz_assessment_id') ??
+          optionalString(json, 'assessment_id'),
     );
   }
 }

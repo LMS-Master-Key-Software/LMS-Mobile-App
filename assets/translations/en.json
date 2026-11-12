@@ -899,6 +899,13 @@
     "country": "Country (optional)",
     "city": "City (optional)"
   },
+  "preferences": {
+    "title": "Preferences",
+    "darkMode": "Dark mode",
+    "on": "On",
+    "off": "Off",
+    "language": "Language"
+  },
   "legal": {
     "terms_title": "Terms of Use",
     "privacy_title": "Privacy Policy",
@@ -914,5 +921,41 @@
     "privacy_security": "Protected content and credentials are handled through secured transport and controlled access. Device binding can be reset only by an administrator.",
     "privacy_choices": "You may request profile corrections or account support through program administration. Some records must be retained for academic and compliance purposes.",
     "review_notice": "This in-app summary is provided for demonstration. Replace it with approved legal copy before public release."
+  },
+  "assessment": {
+    "title": "Assessment",
+    "typeLectureQuiz": "Lecture quiz",
+    "typeModuleExam": "Module exam",
+    "typeLevelFinal": "Level final exam",
+    "untimed": "No time limit",
+    "instructions": "Instructions",
+    "notEligible": "This assessment is not available for your account yet.",
+    "authorizationNotice": "Eligibility and attempts are controlled by the server and your enrolment.",
+    "managedByEnrollment": "Managed by your enrolment",
+    "viewLastResult": "View last result",
+    "start": "Start assessment",
+    "submitConfirmTitle": "Submit assessment?",
+    "submitWithUnanswered": "You have {} unanswered questions. Submit anyway?",
+    "submitConfirmBody": "You cannot change your answers after submission.",
+    "submit": "Submit",
+    "unavailable": "Assessment unavailable",
+    "noQuestions": "The server returned no questions for this attempt.",
+    "savingAnswer": "Saving answer...",
+    "timeExpired": "Time is up. Your saved answers are being submitted.",
+    "answeredCount": "Answered {} of {}",
+    "result": "Assessment result",
+    "reviewLocked": "Answer review is not available for this attempt under the assessment policy.",
+    "certificateIssued": "A certificate was issued for this result.",
+    "backToOverview": "Back to assessment",
+    "selectedAnswer": "Your answer",
+    "correctAnswer": "Correct answer",
+    "yourAnswer": "Your answer",
+    "reviewUnavailable": "Review unavailable",
+    "locked": "Assessment locked",
+    "accessRestricted": "Your account cannot open this assessment.",
+    "notFound": "This assessment could not be found.",
+    "offline": "The server could not be reached. Check your connection and try again.",
+    "conflict": "The attempt state changed. Reload the assessment.",
+    "tooManyAttempts": "You have reached the attempt limit. Try again later."
   }
 }

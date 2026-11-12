@@ -1,5 +1,6 @@
 import 'package:cources/src/imports/imports.dart';
 
+import '../../../../config/delivered_features.dart';
 import '../../../../services/api/academy_dto.dart';
 import '../../../learning/presentation/widgets/medical_ui.dart';
 import '../bloc/my_learning_cubit.dart';
@@ -92,14 +93,23 @@ class _LevelCard extends StatelessWidget {
               SizedBox(height: AppSpacing.sm),
               for (final module in level.modules)
                 _ModuleTile(level: level, module: module),
-              if (level.hasFinalExam)
+              if (level.hasFinalExam &&
+                  (level.finalExamAssessmentId != null ||
+                      DeliveredFeatures.undeliveredVisible))
                 AppButton(
                   label: 'dental.levelFinalExam'.tr(),
                   variant: ButtonVariant.outline,
-                  onPressed: () => context.pushNamed(
-                    'levelExam',
-                    pathParameters: {'level': level.id},
-                  ),
+                  onPressed: () => level.finalExamAssessmentId == null
+                      ? context.pushNamed(
+                          'levelExam',
+                          pathParameters: {'level': level.id},
+                        )
+                      : context.pushNamed(
+                          'candidateAssessment',
+                          pathParameters: {
+                            'assessment': level.finalExamAssessmentId!,
+                          },
+                        ),
                 ),
             ],
           ],
@@ -153,13 +163,22 @@ class _ModuleTile extends StatelessWidget {
                       pathParameters: {'module': module.id},
                     ),
                   ),
-                  if (module.hasExam)
+                  if (module.hasExam &&
+                      (module.examAssessmentId != null ||
+                          DeliveredFeatures.undeliveredVisible))
                     AppTextButton(
                       label: 'dental.moduleExam'.tr(),
-                      onPressed: () => context.pushNamed(
-                        'moduleExam',
-                        pathParameters: {'module': module.id},
-                      ),
+                      onPressed: () => module.examAssessmentId == null
+                          ? context.pushNamed(
+                              'moduleExam',
+                              pathParameters: {'module': module.id},
+                            )
+                          : context.pushNamed(
+                              'candidateAssessment',
+                              pathParameters: {
+                                'assessment': module.examAssessmentId!,
+                              },
+                            ),
                     ),
                 ],
               ),

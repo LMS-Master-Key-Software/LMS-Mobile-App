@@ -174,7 +174,8 @@ class ApiLectureDto {
       this.chapterTitle,
       this.hasVideo,
       this.hasQuiz,
-      this.accessStatus});
+      this.accessStatus,
+      this.quizAssessmentId});
   final String id;
   final String title;
   final int durationSeconds;
@@ -184,6 +185,7 @@ class ApiLectureDto {
   final bool? hasVideo;
   final bool? hasQuiz;
   final String? accessStatus;
+  final String? quizAssessmentId;
 
   factory ApiLectureDto.fromJson(Object? body) {
     final json = apiObject(body);
@@ -195,6 +197,8 @@ class ApiLectureDto {
     final hasVideo = json['has_video'];
     final hasQuiz = json['has_quiz'];
     final accessStatus = json['access_status'];
+    final quizAssessmentId =
+        json['quiz_assessment_id'] ?? json['assessment_id'];
     final completed = json['completed'];
     if (id is! String ||
         id.isEmpty ||
@@ -207,7 +211,10 @@ class ApiLectureDto {
         (chapterTitle != null && chapterTitle is! String) ||
         (hasVideo != null && hasVideo is! bool) ||
         (hasQuiz != null && hasQuiz is! bool) ||
-        (accessStatus != null && accessStatus is! String)) {
+        (accessStatus != null && accessStatus is! String) ||
+        (quizAssessmentId != null &&
+            quizAssessmentId is! String &&
+            quizAssessmentId is! int)) {
       throw const ServerFailure('Invalid lecture response.');
     }
     return ApiLectureDto(
@@ -219,7 +226,12 @@ class ApiLectureDto {
         chapterTitle: chapterTitle as String?,
         hasVideo: hasVideo as bool?,
         hasQuiz: hasQuiz as bool?,
-        accessStatus: accessStatus as String?);
+        accessStatus: accessStatus as String?,
+        quizAssessmentId: switch (quizAssessmentId) {
+          final String value when value.isNotEmpty => value,
+          final int value => '$value',
+          _ => null,
+        });
   }
 }
 

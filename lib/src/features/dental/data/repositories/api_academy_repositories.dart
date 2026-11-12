@@ -245,7 +245,7 @@ class ApiAssessmentsRepository implements AssessmentsRepository {
   ) =>
       _client.request(
         'POST',
-        ApiContract.assessmentAttempts(scope.path, id),
+        ApiContract.scopedAssessmentAttempts(scope.path, id),
         data: {'answers': answers},
         decode: (body) => AssessmentResultDto.fromJson(apiData(body)),
       );

@@ -5,6 +5,7 @@ import 'firebase_options.dart';
 import 'src/imports/core_imports.dart';
 import 'src/imports/packages_imports.dart';
 import 'src/app.dart';
+import 'src/features/settings/data/theme_preferences.dart';
 import 'src/features/dental/presentation/widgets/lecture_player_presentation.dart';
 
 Future<void> main() async {
@@ -52,6 +53,7 @@ Future<void> _bootstrap() async {
   AppLogger.info('Application bootstrap started', category: LogCategory.app);
 
   await EasyLocalization.ensureInitialized();
+  final initialThemeMode = await const ThemePreferences().load();
   await dotenv.load(fileName: '.env', isOptional: true);
 
   try {
@@ -93,9 +95,10 @@ Future<void> _bootstrap() async {
   }
 
   runApp(
-    const LocalizationWrapper(
+    LocalizationWrapper(
       child: StateWrapper(
-        child: App(),
+        initialThemeMode: initialThemeMode,
+        child: const App(),
       ),
     ),
   );

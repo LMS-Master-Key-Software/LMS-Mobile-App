@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cources/src/middleware/app_route_observer.dart';
 import 'package:cources/src/routing/global_navigator.dart';
@@ -46,6 +47,15 @@ import 'package:cources/src/features/dental/presentation/screens/assessment_scre
 import 'package:cources/src/features/dental/presentation/screens/certificates_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/notifications_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/device_change_screen.dart';
+import 'package:cources/src/features/assessments/domain/repositories/assessment_repository.dart';
+import 'package:cources/src/features/assessments/domain/usecases/assessment_usecases.dart';
+import 'package:cources/src/features/assessments/presentation/bloc/assessment_result_cubit.dart';
+import 'package:cources/src/features/assessments/presentation/bloc/assessment_review_cubit.dart';
+import 'package:cources/src/features/assessments/presentation/bloc/assessment_run_cubit.dart';
+import 'package:cources/src/features/assessments/presentation/screens/assessment_result_screen.dart';
+import 'package:cources/src/features/assessments/presentation/screens/assessment_review_screen.dart';
+import 'package:cources/src/features/assessments/presentation/screens/assessment_screen.dart'
+    as candidate;
 import 'package:cources/src/services/api/academy_dto.dart';
 import 'package:cources/src/config/delivered_features.dart';
 import 'package:cources/src/features/dental/domain/video_provider_config.dart';
@@ -640,6 +650,63 @@ final GoRouter appRouter = GoRouter(
         path: AppRoutes.academyLearning,
         name: 'academyLearning',
         builder: (context, state) => const AcademyLearningScreen()),
+    GoRoute(
+        path: AppRoutes.candidateAssessment,
+        name: 'candidateAssessment',
+        builder: (context, state) {
+          final id = state.pathParameters['assessment']!;
+          final repository = context.read<AssessmentRepository>();
+          return _protected(
+            state,
+            BlocProvider<AssessmentRunCubit>(
+              create: (_) => AssessmentRunCubit(
+                assessmentId: id,
+                getAssessment: GetAssessment(repository),
+                startAttempt: StartAssessmentAttempt(repository),
+                saveAnswer: SaveAssessmentAnswer(repository),
+                submitAttempt: SubmitAssessmentAttempt(repository),
+                now: DateTime.now,
+              ),
+              child: candidate.AssessmentScreen(assessmentId: id),
+            ),
+          );
+        }),
+    GoRoute(
+        path: AppRoutes.candidateAssessmentResult,
+        name: 'candidateAssessmentResult',
+        builder: (context, state) {
+          final repository = context.read<AssessmentRepository>();
+          return _protected(
+            state,
+            BlocProvider<AssessmentResultCubit>(
+              create: (_) => AssessmentResultCubit(
+                getResult: GetAssessmentResult(repository),
+              ),
+              child: AssessmentResultScreen(
+                assessmentId: state.pathParameters['assessment']!,
+                attemptId: state.pathParameters['attempt']!,
+              ),
+            ),
+          );
+        }),
+    GoRoute(
+        path: AppRoutes.candidateAssessmentReview,
+        name: 'candidateAssessmentReview',
+        builder: (context, state) {
+          final repository = context.read<AssessmentRepository>();
+          return _protected(
+            state,
+            BlocProvider<AssessmentReviewCubit>(
+              create: (_) => AssessmentReviewCubit(
+                getReview: GetAssessmentReview(repository),
+              ),
+              child: AssessmentReviewScreen(
+                assessmentId: state.pathParameters['assessment']!,
+                attemptId: state.pathParameters['attempt']!,
+              ),
+            ),
+          );
+        }),
     GoRoute(
         path: AppRoutes.lectureAttachments,
         name: 'lectureAttachments',
