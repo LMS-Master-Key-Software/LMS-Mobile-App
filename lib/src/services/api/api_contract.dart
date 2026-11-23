@@ -1,9 +1,21 @@
-/// Proposed endpoint paths. These are client contract proposals only; no
-/// backend implementation or response has been verified in this repository.
+/// Endpoint paths.
+///
+/// The 18 paths the Laravel API serves today are marked DELIVERED below.
+/// Everything else is a client-side proposal kept for the screens that are
+/// still behind `DeliveredFeatures.undeliveredVisible`; those paths 404.
 abstract final class ApiContract {
   static const login = '/v1/auth/login';
   static const logout = '/v1/auth/logout';
   static const initialPassword = '/v1/auth/initial-password';
+
+  /// `POST /v1/auth/change-password` — the candidate changing their own
+  /// password whenever they like.
+  ///
+  /// Distinct from [initialPassword]: that one replaces the admin-issued
+  /// password and is forced before anything else works. This one is voluntary,
+  /// reached from account settings, and rotates the bearer token — the response
+  /// carries a new one that must be adopted or every later call is rejected.
+  static const changePassword = '/v1/auth/change-password';
   static const me = '/v1/me';
 
   static final RegExp _resourceIdPattern =
@@ -19,6 +31,14 @@ abstract final class ApiContract {
   static const verification = '/v1/candidate/verification';
   static const levels = '/v1/levels';
   static String level(String id) => '$levels/${Uri.encodeComponent(id)}';
+  static const myLevels = '/v1/my-levels';
+
+  /// `POST /v1/levels/{level}/start` — idempotent; pins the release and
+  /// returns `200 OK` (never `201`) with the same progress on every call.
+  static String levelStart(String id) => '${level(id)}/start';
+
+  /// `GET /v1/levels/{level}/progress` — `data: null` means "not started".
+  static String levelProgress(String id) => '${level(id)}/progress';
   static const courses = '/v1/courses';
   static const myCourses = '/v1/candidate/courses';
   static const entitlements = '/v1/candidate/entitlements';
@@ -28,18 +48,12 @@ abstract final class ApiContract {
   static String lectures(String courseId) => '${course(courseId)}/lectures';
   static String lecture(String courseId, String lectureId) =>
       '${lectures(courseId)}/${Uri.encodeComponent(lectureId)}';
-  static String playback(String courseId, String lectureId) =>
-      '${lecture(courseId, lectureId)}/playback-authorizations';
   static String lectureProgress(String courseId, String lectureId) =>
       '${lecture(courseId, lectureId)}/progress';
   static String quiz(String courseId, String lectureId) =>
       '${lecture(courseId, lectureId)}/quiz';
   static String quizAttempts(String courseId, String lectureId) =>
       '${quiz(courseId, lectureId)}/attempts';
-  static String lectureAsk(String courseId, String lectureId) =>
-      '${lecture(courseId, lectureId)}/questions';
-  static String conversation(String courseId) =>
-      '${course(courseId)}/conversation';
   static String announcements(String courseId) =>
       '${course(courseId)}/announcements';
   static String announcement(String courseId, String id) =>
@@ -54,10 +68,6 @@ abstract final class ApiContract {
       '$notifications/${Uri.encodeComponent(id)}';
   static String quizAttempt(String courseId, String lectureId, String id) =>
       '${quizAttempts(courseId, lectureId)}/${Uri.encodeComponent(id)}';
-  static String askPost(String courseId, String lectureId, String id) =>
-      '${lectureAsk(courseId, lectureId)}/${Uri.encodeComponent(id)}';
-  static String conversationPost(String courseId, String id) =>
-      '${conversation(courseId)}/${Uri.encodeComponent(id)}';
   static const pushTokens = '/v1/candidate/push-tokens';
   static const device = '/v1/candidate/device';
   static const deviceReset = '/v1/candidate/device-reset-requests';
@@ -73,14 +83,22 @@ abstract final class ApiContract {
   /// Account flags that gate the first-login flow.
   static const accountFlags = '/v1/candidate/account-flags';
 
-  /// Replaces the admin-issued password on first login.
-  static const changePassword = '/v1/auth/password';
 
   /// Learning tree.
-  static const myLearning = '/v1/candidate/learning';
+  @Deprecated('Use ApiContract.myLevels; /v1/my-levels is authoritative.')
+  static const myLearning = myLevels;
   static String levelModules(String levelId) => '${level(levelId)}/modules';
   static String module(String id) => '/v1/modules/${Uri.encodeComponent(id)}';
   static String moduleLectures(String id) => '${module(id)}/lectures';
+  static String lectureById(String id) =>
+      '/v1/lectures/${Uri.encodeComponent(id)}';
+  static String resourceDownload(String id) =>
+      '/v1/resources/${Uri.encodeComponent(id)}/download';
+
+  /// Lecture Q&A, keyed by the lecture alone: `GET` lists the questions with
+  /// their instructor replies, `POST` submits a new question.
+  static String lectureQuestions(String lectureId) =>
+      '${lectureById(lectureId)}/questions';
 
   /// Lecture PDF attachments.
   static String lectureAttachments(String courseId, String lectureId) =>

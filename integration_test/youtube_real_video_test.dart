@@ -1,20 +1,18 @@
-import 'package:cources/firebase_options.dart';
 import 'package:cources/src/config/app_config.dart';
 import 'package:cources/src/features/dental/domain/lecture_video.dart';
-import 'package:cources/src/features/dental/presentation/bloc/candidate_api_cubit.dart';
+import 'package:cources/src/features/auth/domain/entities/user.dart';
+import 'package:cources/src/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
+import 'package:cources/src/features/dental/domain/repositories/academy_repositories.dart';
 import 'package:cources/src/features/dental/presentation/bloc/candidate_cubit.dart';
 import 'package:cources/src/features/dental/presentation/screens/lecture_screens.dart';
-import 'package:cources/src/services/api/api_dto.dart';
-import 'package:cources/src/services/api/backend_api_client.dart';
-import 'package:cources/src/services/api/candidate_api_gateway.dart';
+import 'package:cources/src/services/api/academy_dto.dart';
 import 'package:cources/src/shared/widgets/ui/app/app_platform.dart';
 import 'package:cources/src/shared/wrappers/localization_wrapper.dart';
 import 'package:cources/src/shared/wrappers/screen_util_wrapper.dart';
 import 'package:cources/src/theme/theme.dart';
 import 'package:cources/src/utils/typedefs.dart';
-import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -30,105 +28,74 @@ const _videoId = String.fromEnvironment(
   defaultValue: 'kdp_GVGwNB4',
 );
 
-class _YouTubeLectureGateway extends CandidateApiGateway {
-  _YouTubeLectureGateway() : super(BackendApiClient());
+/// Serves the two delivered endpoints the player actually calls:
+/// `GET /v1/modules/{module}` and `GET /v1/lectures/{lecture}`. The lecture
+/// carries its video directly — there is no playback-authorization call.
+class _YouTubeCatalog implements LearningCatalogRepository {
+  static const _lecture = LectureSummaryDto(
+    id: _lectureId,
+    title: 'YouTube verification lecture',
+    locked: false,
+    lockReason: LockReason.none,
+    completed: false,
+    durationSeconds: 300,
+    video: YouTubeVideoSource(_videoId),
+  );
 
   @override
-  FutureEither<ApiCourseDto> course(String id) async => right(
-        const ApiCourseDto(
+  FutureEither<LectureSummaryDto> lecture(String lectureId) async =>
+      right(_lecture);
+
+  @override
+  FutureEither<ModuleDto> module(String moduleId) async => right(
+        const ModuleDto(
           id: _courseId,
           title: 'Backend lecture',
-          level: 1,
-          entitlementStatus: 'active',
+          locked: false,
+          lockReason: LockReason.none,
+          lectures: [_lecture],
         ),
       );
 
   @override
-  FutureEither<ApiPage<ApiLectureDto>> lectures(
-    String courseId, {
-    int page = 1,
-    int perPage = 50,
-    CancelToken? cancelToken,
-  }) async =>
-      right(
-        const ApiPage(
-          items: [
-            ApiLectureDto(
-              id: _lectureId,
-              title: 'YouTube verification lecture',
-              durationSeconds: 300,
-              completed: false,
-              hasVideo: true,
-            ),
-          ],
-          currentPage: 1,
-          lastPage: 1,
-          total: 1,
-        ),
-      );
+  FutureEither<List<LevelDto>> myLearning() async => right(const []);
 
   @override
-  FutureEither<ApiLectureDto> lecture(
-    String courseId,
-    String lectureId, {
-    CancelToken? cancelToken,
-  }) async =>
-      right(
-        const ApiLectureDto(
-          id: _lectureId,
-          title: 'YouTube verification lecture',
-          durationSeconds: 300,
-          completed: false,
-          hasVideo: true,
-        ),
-      );
+  FutureEither<ResourceDownloadDto> resourceDownload(String resourceId) =>
+      throw UnimplementedError();
 
   @override
-  FutureEither<LecturePlaybackAuthorization> authorizePlayback(
-    String courseId,
-    String lectureId, {
-    CancelToken? cancelToken,
-  }) async =>
-      right(
-        LecturePlaybackAuthorization(
-          source: const YouTubeVideoSource(_videoId),
-          expiresAt: DateTime.now().add(const Duration(hours: 1)),
-          resumeSeconds: 0,
-          sessionId: 'integration-youtube',
-        ),
-      );
+  FutureEither<LevelDto> level(String levelId) => throw UnimplementedError();
 
   @override
-  FutureEither<ApiLectureProgressDto> lectureProgress(
-    String courseId,
-    String lectureId, {
-    CancelToken? cancelToken,
-  }) async =>
-      right(
-        const ApiLectureProgressDto(
-          positionSeconds: 0,
-          watchedSeconds: 0,
-          completed: false,
-        ),
-      );
+  FutureEither<LevelProgressDto> startLevel(String levelId) =>
+      throw UnimplementedError();
 
   @override
-  FutureEither<ApiLectureProgressDto> saveLectureProgress(
-    String courseId,
-    String lectureId, {
-    required int positionSeconds,
-    required int watchedSeconds,
-    required bool completed,
-    CancelToken? cancelToken,
-  }) async =>
-      right(
-        ApiLectureProgressDto(
-          positionSeconds: positionSeconds,
-          watchedSeconds: watchedSeconds,
-          completed: completed,
-        ),
-      );
+  FutureEither<LevelProgressDto?> levelProgress(String levelId) =>
+      throw UnimplementedError();
 }
+
+/// Minimal signed-in session. The player reads the account id to scope its
+/// local resume outbox; nothing else in this test needs auth.
+class _SignedInRepository implements AuthRepository {
+  static const user = AppUser(id: 'integration-tester', email: 'qa@test.local');
+
+  @override
+  Stream<AppUser?> get onAuthStateChanged => Stream.value(user);
+
+  @override
+  FutureEither<AppUser?> checkAuthState() async => right(user);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
+}
+
+SessionBloc _signedInSession() => SessionBloc(
+      repository: _SignedInRepository(),
+      expiryEvents: const Stream.empty(),
+    );
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -144,14 +111,6 @@ void main() {
     );
     await AppConfig.init();
     await EasyLocalization.ensureInitialized();
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    }
-
-    final api = CandidateApiCubit(_YouTubeLectureGateway());
-    addTearDown(api.close);
 
     await tester.pumpWidget(
       LocalizationWrapper(
@@ -164,16 +123,21 @@ void main() {
                 localizationsDelegates: context.localizationDelegates,
                 supportedLocales: context.supportedLocales,
                 locale: context.locale,
-                home: MultiBlocProvider(
-                  providers: [
-                    BlocProvider<CandidateCubit>(
-                      create: (_) => CandidateCubit(),
+                home: RepositoryProvider<LearningCatalogRepository>(
+                  create: (_) => _YouTubeCatalog(),
+                  child: MultiBlocProvider(
+                    providers: [
+                      BlocProvider<CandidateCubit>(
+                        create: (_) => CandidateCubit(),
+                      ),
+                      BlocProvider<SessionBloc>(
+                        create: (_) => _signedInSession(),
+                      ),
+                    ],
+                    child: const DentalPlayerScreen(
+                      moduleId: _courseId,
+                      lectureId: _lectureId,
                     ),
-                    BlocProvider<CandidateApiCubit>.value(value: api),
-                  ],
-                  child: const DentalPlayerScreen(
-                    moduleId: _courseId,
-                    lectureId: _lectureId,
                   ),
                 ),
               ),
@@ -207,7 +171,7 @@ void main() {
     // platform calls it makes are never serviced while the test pumps its own
     // clock. The cue is therefore issued here, through the same public API, so
     // the rest of the assertions still exercise the real screen: real-mode
-    // routing, the authorized YouTube source and actual playback.
+    // routing, the lecture's own YouTube source and actual playback.
     await tester.pump(const Duration(seconds: 2));
     await tester.runAsync(
       () => player.cueVideoById(videoId: _videoId, startSeconds: 0),

@@ -27,7 +27,7 @@ void main() {
       saveLocale: false,
       child: StateWrapper(authRepository: auth, child: const App()),
     ));
-    await tester.pumpAndSettle();
+    await settleLocalization(tester);
     expect(find.byType(HomePage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -7,6 +7,7 @@ import 'package:cources/src/features/dental/presentation/bloc/candidate_cubit.da
 import 'package:cources/src/features/home/presentation/screens/dental_home_tabs.dart';
 import 'package:cources/src/features/dental/presentation/bloc/candidate_api_cubit.dart';
 import 'package:cources/src/services/api/api_runtime.dart';
+import '../../../dental/presentation/screens/level_screens.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -459,7 +460,7 @@ class LegacyAccountTab extends StatelessWidget {
         AppListTile(
             title: 'dental.myLevel'.tr(),
             leading: const Icon(Icons.layers_outlined),
-            onTap: () => context.pushNamed('myLevel')),
+            onTap: () => openLevelLibrary(context)),
         AppListTile(
             title: 'dental.deviceInfo'.tr(),
             leading: const Icon(Icons.phonelink_lock_outlined),

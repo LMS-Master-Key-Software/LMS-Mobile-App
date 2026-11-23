@@ -1,350 +1,374 @@
+import 'dart:async';
+
 import 'package:cources/src/imports/imports.dart';
+import 'package:cources/src/config/delivered_features.dart';
 import 'package:cources/src/features/courses/presentation/bloc/course_bloc.dart';
-import 'package:cources/src/features/dental/domain/dental_catalog.dart';
-import 'package:cources/src/features/dental/domain/course_entitlement.dart';
 import 'package:cources/src/features/dental/presentation/bloc/candidate_cubit.dart';
-import 'package:cources/src/features/dental/presentation/bloc/candidate_api_cubit.dart';
-import 'package:cources/src/services/api/api_dto.dart';
-import 'package:cources/src/services/api/api_runtime.dart';
+import 'package:cources/src/features/dental/presentation/bloc/my_learning_cubit.dart';
+import 'package:cources/src/features/dental/presentation/bloc/announcements_cubit.dart';
+import 'package:cources/src/features/dental/presentation/screens/academy_shared.dart';
+import 'package:cources/src/features/dental/presentation/screens/my_learning_screen.dart';
+import 'package:cources/src/services/api/academy_dto.dart';
 import 'package:cources/src/features/learning/presentation/widgets/medical_ui.dart';
 import 'package:cources/src/features/profile/presentation/widgets/profile_preferences_section.dart';
+import 'package:cources/src/features/profile/presentation/widgets/candidate_profile_panel.dart';
+
+// The navigation tabs read `GET /v1/my-levels` only.
+//
+// `GET /v1/candidate/courses` (via CandidateApiCubit) and the local
+// `DentalCatalog` were the previous sources here. Both are gone: the level
+// tree is the single source of truth, and it is the only path that reaches
+// LevelDetailsScreen and its idempotent `POST /v1/levels/{id}/start`.
+//
+// `CandidateCubit` is still read, but only for the candidate's verification /
+// device state — never for course content.
 
 class DentalHomeTab extends StatelessWidget {
   const DentalHomeTab({super.key});
+
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<CandidateCubit>().state;
-    final ready = s.level != null && s.canBrowseLevel(s.level!);
-    final activeModules = DentalCatalog.modules
-        .where((module) => s.canAccessCourse(module))
-        .toList();
-    final recent = s.recentLectures
-        .where((id) => activeModules.any(
-            (module) => module.lectures.any((lecture) => lecture.id == id)))
-        .toList();
-    return _Tab('dental.dashboard', [
-      if (s.backendRequest is RequestLoading) const _TabSkeleton(),
-      if (s.backendRequest case RequestFailure(:final failure))
+    final candidate = context.watch<CandidateCubit>().state;
+
+    // Verification / device state still gates the whole tab. That is account
+    // state from CandidateCubit, not course content.
+    if (!_candidateReady(candidate)) {
+      return _Tab(null, [
         MedicalEmpty(
-          icon: Icons.cloud_off_outlined,
-          title: 'status.server'.tr(),
-          message: failure.message,
+          icon: Icons.lock_outline,
+          title: _accessTitle(candidate).tr(),
+          message: _accessMessage(candidate).tr(),
           action: AppButton(
-            label: 'status.retry'.tr(),
-            onPressed: () =>
-                context.read<CandidateCubit>().refreshFromBackend(),
+            label: 'mvp.help_support'.tr(),
+            onPressed: () => context.pushNamed('helpSupport'),
           ),
         ),
-      Text(s.name.isEmpty ? 'dental.platform'.tr() : s.name,
-          style: context.textTheme.titleLarge),
-      if (!s.localContentEnabled)
-        MedicalPanel(child: Text('dental.courseApiUnavailable'.tr())),
-      if (ready) ...[
-        MedicalHeading('dental.continueLearning'.tr()),
-        if (recent.isEmpty)
-          Text(activeModules.isEmpty
-              ? 'dental.noActiveCourses'.tr()
-              : 'dental.noRecentLectures'.tr())
-        else
-          _Lecture(recent.first),
-        AppButton(
-            label: 'dental.openLibrary'.tr(),
-            onPressed: () =>
-                context.read<CourseBloc>().add(const CourseTabChanged(1))),
-        if (activeModules.isNotEmpty) ...[
-          MedicalHeading('dental.availableQuizzes'.tr()),
-          for (final m in activeModules.take(1))
-            for (final l in m.lectures.take(1))
-              _Link(l.title, 'dentalQuiz', Icons.quiz_outlined,
-                  localizedTitle: false,
-                  subtitle: 'dental.lectureQuiz'.tr(),
-                  params: {'module': m.id, 'lecture': l.id}),
-        ],
-      ] else
-        MedicalEmpty(
-            icon: Icons.lock_outline,
-            title: _accessTitle(s).tr(),
-            message: _accessMessage(s).tr(),
-            action: AppButton(
-                label: 'mvp.help_support'.tr(),
-                onPressed: () => context.pushNamed('helpSupport'))),
-    ]);
-  }
-}
-
-class DentalLevelTab extends StatelessWidget {
-  const DentalLevelTab({super.key});
-  @override
-  Widget build(BuildContext context) {
-    if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      final level = context.watch<CandidateCubit>().state.level;
-      if (level == null) {
-        return _Tab('dental.myLevel', [
-          MedicalEmpty(
-              icon: Icons.lock_outline,
-              title: 'dental.notAssigned'.tr(),
-              message: 'dental.levelPendingHint'.tr()),
-        ]);
-      }
-      return _RemoteHomeCourses(level: level);
-    }
-    final s = context.watch<CandidateCubit>().state;
-    final level = s.level;
-    return _Tab('dental.myLevel', [
-      if (!s.localContentEnabled)
-        MedicalEmpty(
-            icon: Icons.cloud_off_outlined,
-            title: 'status.maintenance'.tr(),
-            message: 'dental.courseApiUnavailable'.tr())
-      else if (level == null || !s.canBrowseLevel(level))
-        MedicalEmpty(
-            icon: Icons.lock_outline,
-            title: _accessTitle(s).tr(),
-            message: _accessMessage(s).tr(),
-            action: AppButton(
-                label: 'mvp.help_support'.tr(),
-                onPressed: () => context.pushNamed('helpSupport')))
-      else ...[
-        MedicalPanel(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          MedicalHeading('${'dental.level'.tr()} $level'),
-          Text('dental.assignedLevelHint'.tr())
-        ])),
-        for (final m in DentalCatalog.modules.where((m) => m.level == level))
-          _Link(m.title, 'dentalModule', Icons.menu_book_outlined,
-              localizedTitle: false,
-              subtitle: '${m.description} · ${_courseStatus(s, m).tr()}',
-              params: {'id': m.id}),
-      ],
-    ]);
-  }
-}
-
-class DentalLearningTab extends StatelessWidget {
-  const DentalLearningTab({super.key});
-  @override
-  Widget build(BuildContext context) {
-    if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      return const _RemoteHomeCourses();
-    }
-    final s = context.watch<CandidateCubit>().state;
-    final level = s.level;
-    return _Tab('mvp.my_learning', [
-      if (level == null || !s.canBrowseLevel(level))
-        MedicalEmpty(
-            icon: Icons.lock_outline,
-            title: _accessTitle(s).tr(),
-            message: _accessMessage(s).tr(),
-            action: AppButton(
-                label: 'mvp.help_support'.tr(),
-                onPressed: () => context.pushNamed('helpSupport')))
-      else ...[
-        MedicalHeading('${'dental.level'.tr()} $level'),
-        for (final module
-            in DentalCatalog.modules.where((m) => m.level == level))
-          _Link(module.title, 'dentalModule', Icons.menu_book_outlined,
-              localizedTitle: false,
-              subtitle: _courseStatus(s, module).tr(),
-              params: {'id': module.id}),
-        if (!DentalCatalog.modules.any(s.canAccessCourse))
-          MedicalPanel(child: Text('dental.noActiveCourses'.tr())),
-        MedicalHeading('dental.recentLectures'.tr()),
-        if (s.recentLectures.where((id) => _canViewLecture(s, id)).isEmpty)
-          Text('dental.noRecentLectures'.tr())
-        else
-          for (final id
-              in s.recentLectures.where((id) => _canViewLecture(s, id)).take(3))
-            _Lecture(id),
-        const _Link('dental.learningHistory', 'dentalLearningHistory',
-            Icons.history_outlined),
-        MedicalHeading('dental.quizAttempts'.tr()),
-        if (s.quizAttempts.isEmpty)
-          Text('dental.noQuizAttempts'.tr())
-        else
-          for (final m in DentalCatalog.modules.where(s.canAccessCourse))
-            for (final l in m.lectures)
-              if (s.quizAttempts.containsKey(l.id))
-                _Link(l.title, 'dentalQuizResult', Icons.quiz_outlined,
-                    localizedTitle: false,
-                    subtitle: 'dental.quizAttempts'.tr(),
-                    params: {'module': m.id, 'lecture': l.id}),
-      ],
-    ]);
-  }
-}
-
-class DentalDiscussionsTab extends StatelessWidget {
-  const DentalDiscussionsTab({super.key});
-  @override
-  Widget build(BuildContext context) {
-    if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      final request = context.watch<CandidateApiCubit>().state.myCourses;
-      if (request is RequestInitial) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
-            context.read<CandidateApiCubit>().loadMyCourses();
-          }
-        });
-      }
-      return _Tab('dental.discussions', [
-        Text('dental.localDiscussionNotice'.tr()),
-        switch (request) {
-          RequestInitial() || RequestLoading() => const _TabSkeleton(),
-          RequestFailure(:final failure) => _RemoteTabError(
-              failure: failure,
-              retry: () => context.read<CandidateApiCubit>().loadMyCourses(),
-            ),
-          RequestSuccess(:final data) => _DiscussionCourseLinks(
-              courses: data.items
-                  .where((item) => item.entitlementStatus == 'active')
-                  .toList()),
-        },
       ]);
     }
-    final s = context.watch<CandidateCubit>().state;
-    final level = s.level;
-    return _Tab('dental.discussions', [
-      if (level == null || !s.canBrowseLevel(level))
-        MedicalEmpty(
-            icon: Icons.forum_outlined,
-            title: _accessTitle(s).tr(),
-            message: _accessMessage(s).tr())
-      else ...[
-        if (!DentalCatalog.modules.any(s.canAccessCourse))
-          MedicalPanel(child: Text('dental.noActiveCourses'.tr())),
-        MedicalHeading('dental.lectureAsk'.tr()),
-        for (final m in DentalCatalog.modules.where(s.canAccessCourse))
-          for (final l in m.lectures)
-            _Link(l.title, 'dentalAsk', Icons.question_answer_outlined,
-                localizedTitle: false,
-                subtitle: 'dental.lectureAsk'.tr(),
-                params: {'module': m.id, 'lecture': l.id}),
-        MedicalHeading('dental.courseConversation'.tr()),
-        for (final m in DentalCatalog.modules.where(s.canAccessCourse))
-          _Link(m.title, 'dentalConversation', Icons.forum_outlined,
-              localizedTitle: false,
-              subtitle: 'dental.courseConversation'.tr(),
-              params: {'id': m.id}),
-      ],
+
+    return _Tab(null, [
+      MedicalHeading('dental.continueLearning'.tr()),
+      const _HomeLevelSummary(),
+      AppButton(
+        key: const Key('home-open-learning'),
+        label: 'dental.openLibrary'.tr(),
+        isFullWidth: true,
+        onPressed: () =>
+            context.read<CourseBloc>().add(const CourseTabChanged(1)),
+      ),
     ]);
   }
 }
 
-class _RemoteHomeCourses extends StatefulWidget {
-  const _RemoteHomeCourses({this.level});
-  final int? level;
+/// Compact level list for the home tab, from `GET /v1/my-levels`.
+///
+/// Every row opens [LevelDetailsScreen], which starts the level.
+class _HomeLevelSummary extends StatefulWidget {
+  const _HomeLevelSummary();
 
   @override
-  State<_RemoteHomeCourses> createState() => _RemoteHomeCoursesState();
+  State<_HomeLevelSummary> createState() => _HomeLevelSummaryState();
 }
 
-class _RemoteHomeCoursesState extends State<_RemoteHomeCourses> {
+class _HomeLevelSummaryState extends State<_HomeLevelSummary> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<CandidateApiCubit>().loadMyCourses();
+      if (mounted) context.read<MyLearningCubit>().load();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final request = context.watch<CandidateApiCubit>().state.myCourses;
-    final courses = switch (request) {
-      RequestSuccess(:final data) => data.items
-          .where((course) =>
-              (widget.level == null || course.level == widget.level) &&
-              course.entitlementStatus == 'active')
-          .toList(),
-      _ => const <ApiCourseDto>[],
-    };
-    return _Tab(widget.level == null ? 'mvp.my_learning' : 'dental.myLevel', [
-      switch (request) {
-        RequestInitial() || RequestLoading() => const _TabSkeleton(),
-        RequestFailure(:final failure) => _RemoteTabError(
-            failure: failure,
-            retry: () => context.read<CandidateApiCubit>().loadMyCourses(),
-          ),
-        RequestSuccess() => _ActiveCourseTiles(courses: courses),
+    final cubit = context.watch<MyLearningCubit>();
+    return academyState<List<LevelDto>>(
+      cubit.state,
+      onRetry: cubit.load,
+      loading: const _TabSkeleton(),
+      success: (levels) {
+        if (levels.isEmpty) {
+          return MedicalEmpty(
+            icon: Icons.school_outlined,
+            title: 'dental.notAssigned'.tr(),
+            message: 'dental.levelPendingHint'.tr(),
+          );
+        }
+        return Column(
+          children: [
+            for (final level in levels) _LevelLink(level: level),
+          ],
+        );
       },
+    );
+  }
+}
+
+/// One level row. Tapping it opens the level, which issues the idempotent
+/// `POST /v1/levels/{id}/start`.
+class _LevelLink extends StatelessWidget {
+  const _LevelLink({required this.level});
+
+  final LevelDto level;
+
+  @override
+  Widget build(BuildContext context) => _Link(
+        level.title,
+        'levelDetails',
+        level.locked ? Icons.lock_outline : Icons.layers_outlined,
+        localizedTitle: false,
+        subtitle:
+            level.locked ? lockMessage(level.lockReason) : level.description,
+        onTap: () => context.pushNamed(
+          'levelDetails',
+          pathParameters: {'level': level.id},
+        ),
+      );
+}
+
+/// The learning tab is the level tree itself, so there is exactly one
+/// learning surface in the app.
+class DentalLearningTab extends StatelessWidget {
+  const DentalLearningTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final candidate = context.watch<CandidateCubit>().state;
+    if (!_candidateReady(candidate)) {
+      return _Tab('mvp.my_learning', [
+        MedicalEmpty(
+          icon: Icons.lock_outline,
+          title: _accessTitle(candidate).tr(),
+          message: _accessMessage(candidate).tr(),
+          action: AppButton(
+            label: 'mvp.help_support'.tr(),
+            onPressed: () => context.pushNamed('helpSupport'),
+          ),
+        ),
+      ]);
+    }
+    return const _Tab(null, [AcademyLearningView(showHeading: true)]);
+  }
+}
+
+/// Discussions are scoped to modules, so the module list comes from the level
+/// tree rather than from `/v1/candidate/courses`.
+class DentalDiscussionsTab extends StatelessWidget {
+  const DentalDiscussionsTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final candidate = context.watch<CandidateCubit>().state;
+    if (!_candidateReady(candidate)) {
+      return _Tab('dental.discussions', [
+        MedicalEmpty(
+          icon: Icons.forum_outlined,
+          title: _accessTitle(candidate).tr(),
+          message: _accessMessage(candidate).tr(),
+        ),
+      ]);
+    }
+    return const _Tab('dental.discussions', [
+      _AnnouncementsSection(),
+      _DiscussionModules(),
     ]);
   }
 }
 
-class _DiscussionCourseLinks extends StatelessWidget {
-  const _DiscussionCourseLinks({required this.courses});
-  final List<ApiCourseDto> courses;
+/// Read-only academy announcements.
+///
+/// The endpoint is not delivered yet, so the repository answers with an empty
+/// list and this renders its empty state. Nothing here is invented: when the
+/// API goes live the same widget shows real cards with no change.
+class _AnnouncementsSection extends StatefulWidget {
+  const _AnnouncementsSection();
 
   @override
-  Widget build(BuildContext context) => courses.isEmpty
-      ? MedicalEmpty(
-          icon: Icons.forum_outlined,
-          title: 'dental.noActiveCourses'.tr(),
-          message: 'dental.conversationEmptyHint'.tr())
-      : Column(
-          children: [
-            for (final course in courses)
-              _Link(course.title, 'dentalConversation', Icons.forum_outlined,
-                  localizedTitle: false, params: {'id': course.id}),
-          ],
-        );
+  State<_AnnouncementsSection> createState() => _AnnouncementsSectionState();
 }
 
-class _ActiveCourseTiles extends StatelessWidget {
-  const _ActiveCourseTiles({required this.courses});
-  final List<ApiCourseDto> courses;
+class _AnnouncementsSectionState extends State<_AnnouncementsSection> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(context.read<AnnouncementsCubit>().load());
+    });
+  }
 
   @override
-  Widget build(BuildContext context) => courses.isEmpty
-      ? MedicalEmpty(
-          icon: Icons.menu_book_outlined,
-          title: 'dental.noActiveCourses'.tr(),
-          message: 'dental.courseActivationNotice'.tr())
-      : Column(
-          children: [
-            for (final course in courses)
-              _Link(course.title, 'dentalModule', Icons.menu_book_outlined,
-                  localizedTitle: false,
-                  subtitle: 'dental.courseActive'.tr(),
-                  params: {'id': course.id}),
-          ],
-        );
+  Widget build(BuildContext context) {
+    final cubit = context.watch<AnnouncementsCubit>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MedicalHeading('dental.announcements'.tr()),
+        SizedBox(height: AppSpacing.sm),
+        academyState<List<AnnouncementDto>>(
+          cubit.state,
+          onRetry: cubit.load,
+          loading: const _TabSkeleton(),
+          success: (announcements) => announcements.isEmpty
+              ? MedicalEmpty(
+                  key: const Key('announcements-empty'),
+                  icon: Icons.campaign_outlined,
+                  title: 'dental.noAnnouncements'.tr(),
+                  message: 'dental.announcementsEmptyHint'.tr(),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, announcement) in announcements.indexed)
+                      StaggeredEntrance(
+                        index: index,
+                        child: _AnnouncementCard(announcement: announcement),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
 }
 
-class _RemoteTabError extends StatelessWidget {
-  const _RemoteTabError({required this.failure, required this.retry});
-  final Failure failure;
-  final VoidCallback retry;
+/// Title, date and a content snippet. Read-only by design: there is no tap
+/// target, because the client asked for an announcement board, not a thread.
+class _AnnouncementCard extends StatelessWidget {
+  const _AnnouncementCard({required this.announcement});
+
+  final AnnouncementDto announcement;
+
+  /// Keeps a long body to a readable preview without cutting mid-word.
+  static const int _snippetLength = 140;
+
+  String? get _snippet {
+    final body = announcement.body?.trim();
+    if (body == null || body.isEmpty) return null;
+    if (body.length <= _snippetLength) return body;
+    final cut = body.lastIndexOf(' ', _snippetLength);
+    return '${body.substring(0, cut <= 0 ? _snippetLength : cut)}…';
+  }
 
   @override
-  Widget build(BuildContext context) => MedicalEmpty(
-        icon: failure is ForbiddenFailure
-            ? Icons.lock_outline
-            : Icons.cloud_off_outlined,
-        title: failure is ForbiddenFailure
-            ? 'status.forbidden'.tr()
-            : 'status.server'.tr(),
-        message: failure.message,
-        action: AppButton(label: 'status.retry'.tr(), onPressed: retry),
-      );
+  Widget build(BuildContext context) {
+    final snippet = _snippet;
+    return Padding(
+      padding: EdgeInsets.only(bottom: AppSpacing.sm),
+      child: MedicalPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.campaign_outlined, color: context.colors.primary),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    announcement.title,
+                    style: context.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            if (announcement.publishedAt case final published?) ...[
+              SizedBox(height: AppSpacing.xs),
+              Text(
+                DateFormat.yMMMMd(context.locale.toString())
+                    .format(published.toLocal()),
+                style: context.textTheme.bodySmall
+                    ?.copyWith(color: context.colors.onSurfaceVariant),
+              ),
+            ],
+            if (snippet != null) ...[
+              SizedBox(height: AppSpacing.sm),
+              Text(snippet, style: context.textTheme.bodyMedium),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DiscussionModules extends StatefulWidget {
+  const _DiscussionModules();
+
+  @override
+  State<_DiscussionModules> createState() => _DiscussionModulesState();
+}
+
+class _DiscussionModulesState extends State<_DiscussionModules> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<MyLearningCubit>().load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.watch<MyLearningCubit>();
+    return academyState<List<LevelDto>>(
+      cubit.state,
+      onRetry: cubit.load,
+      loading: const _TabSkeleton(),
+      success: (levels) {
+        final modules = [
+          for (final level in levels)
+            if (!level.locked)
+              for (final module in level.modules)
+                if (!module.locked) module,
+        ];
+        if (modules.isEmpty) {
+          return MedicalEmpty(
+            icon: Icons.forum_outlined,
+            title: 'dental.discussions'.tr(),
+            message: 'dental.askEmptyHintReadOnly'.tr(),
+          );
+        }
+        // The discussions endpoints are not delivered yet, so the links stay
+        // hidden in release instead of leading to a dead route.
+        if (!DeliveredFeatures.undeliveredVisible) {
+          return MedicalEmpty(
+            icon: Icons.forum_outlined,
+            title: 'dental.discussions'.tr(),
+            message: 'mvp.unavailable'.tr(),
+          );
+        }
+        return Column(
+          children: [
+            for (final module in modules)
+              _Link(
+                module.title,
+                'moduleDiscussions',
+                Icons.question_answer_outlined,
+                localizedTitle: false,
+                subtitle: 'dental.discussions'.tr(),
+                params: {'module': module.id},
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class DentalProfileTab extends StatelessWidget {
   const DentalProfileTab({super.key});
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<CandidateCubit>().state;
     return _Tab('medical.account', [
-      MedicalPanel(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        MedicalHeading(s.name.isEmpty ? 'medical.guest_student'.tr() : s.name),
-        if (s.email.isNotEmpty) Text(s.email),
-      ])),
+      // `GET /v1/me`: name, email, phone, status and the candidate's
+      // location. The old panel read `CandidateCubit`, which the real API
+      // never populates, so it always showed "Guest student".
+      const CandidateProfilePanel(),
       const ProfilePreferencesSection(),
       const _Link('dental.edit', 'editProfile', Icons.edit_outlined),
-      const _Link('dental.myLevel', 'myLevel', Icons.layers_outlined),
+      _Link('dental.myLearning', 'academyLearning', Icons.layers_outlined,
+          onTap: () => context.pushNamed('academyLearning')),
       const _Link(
           'dental.deviceInfo', 'deviceInfo', Icons.phonelink_lock_outlined),
       const _Link(
@@ -358,16 +382,20 @@ class DentalProfileTab extends StatelessWidget {
 
 class _Tab extends StatelessWidget {
   const _Tab(this.title, this.children);
-  final String title;
+
+  /// Translation key for the tab heading. `null` renders no heading.
+  final String? title;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => ListView(
         padding: EdgeInsets.all(AppSpacing.pagePadding),
         children: [
-          Text(title.tr(),
-              style: context.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700)),
-          SizedBox(height: AppSpacing.lg),
+          if (title case final heading?) ...[
+            Text(heading.tr(),
+                style: context.textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+            SizedBox(height: AppSpacing.lg),
+          ],
           for (var index = 0; index < children.length; index++) ...[
             StaggeredEntrance(index: index, child: children[index]),
             SizedBox(height: AppSpacing.md)
@@ -378,13 +406,17 @@ class _Tab extends StatelessWidget {
 
 class _Link extends StatelessWidget {
   const _Link(this.title, this.route, this.icon,
-      {this.subtitle, this.params, this.localizedTitle = true});
+      {this.subtitle, this.params, this.localizedTitle = true, this.onTap});
   final String title;
   final String route;
   final IconData icon;
   final String? subtitle;
   final Map<String, String>? params;
   final bool localizedTitle;
+
+  /// Overrides the named-route push when the destination needs a computed
+  /// argument.
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => PressableScale(
         child: MedicalPanel(
@@ -393,31 +425,10 @@ class _Link extends StatelessWidget {
           subtitle: subtitle,
           leading: Icon(icon, color: context.colors.primary),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.pushNamed(route, pathParameters: params ?? {}),
+          onTap: onTap ??
+              () => context.pushNamed(route, pathParameters: params ?? {}),
         )),
       );
-}
-
-class _Lecture extends StatelessWidget {
-  const _Lecture(this.id);
-  final String id;
-  @override
-  Widget build(BuildContext context) {
-    for (final m in DentalCatalog.modules) {
-      for (final l in m.lectures) {
-        if (l.id == id) {
-          final seconds =
-              context.watch<CandidateCubit>().state.positions[id] ?? 0;
-          return _Link(l.title, 'dentalLecture', Icons.play_circle_outline,
-              localizedTitle: false,
-              subtitle:
-                  '${'dental.resumeAt'.tr()} ${Duration(seconds: seconds).inMinutes} ${'mvp.minutes'.tr()}',
-              params: {'module': m.id, 'lecture': id});
-        }
-      }
-    }
-    return const SizedBox.shrink();
-  }
 }
 
 class _TabSkeleton extends StatelessWidget {
@@ -459,24 +470,18 @@ class _TabSkeleton extends StatelessWidget {
   }
 }
 
-bool _canViewLecture(CandidateState state, String lectureId) {
-  for (final module in DentalCatalog.modules) {
-    if (module.lectures.any((lecture) => lecture.id == lectureId)) {
-      return state.canAccessCourse(module);
-    }
-  }
-  return false;
-}
-
-String _courseStatus(CandidateState state, DentalModule module) {
-  if (state.canAccessCourse(module)) return 'dental.courseActive';
-  return switch (state.entitlementStatus(module.id)) {
-    CourseEntitlementStatus.expired => 'dental.courseExpired',
-    CourseEntitlementStatus.revoked => 'dental.courseRevoked',
-    CourseEntitlementStatus.suspended => 'dental.courseSuspended',
-    _ => 'dental.courseLocked',
-  };
-}
+/// Whether the candidate's account state allows any content at all.
+///
+/// Verification and device binding only — the level tree owns everything
+/// about what content exists.
+bool _candidateReady(CandidateState s) =>
+    // Against the real API this state is never populated: the endpoints that
+    // feed it are not delivered. `AuthGate` (`GET /v1/me`) is the gate, and
+    // `/v1/my-levels` already returns only what the candidate may see.
+    !DeliveredFeatures.candidateStateBlocks ||
+    (s.status == VerificationStatus.approved &&
+        s.device != DeviceStatus.mismatch &&
+        s.device != DeviceStatus.resetRequired);
 
 String _accessTitle(CandidateState s) {
   if (s.device == DeviceStatus.mismatch ||

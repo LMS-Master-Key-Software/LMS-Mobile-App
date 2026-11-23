@@ -54,13 +54,6 @@ class CandidateState {
             parentId: 'sample_anatomy_1', pending: false),
       ],
     },
-    this.conversations = const {
-      'foundations': [
-        DentalPost('sample_foundations_1',
-            'How do you structure an oral examination for a new patient?',
-            pending: false)
-      ],
-    },
     this.readNotifications = const {},
     this.reportedPosts = const {},
     this.backendRequest = const RequestInitial<CandidateBackendSnapshot>(),
@@ -82,7 +75,6 @@ class CandidateState {
   final Map<String, List<int>> quizAttempts;
   final Map<String, List<int>> quizAnswers;
   final Map<String, List<DentalPost>> asks;
-  final Map<String, List<DentalPost>> conversations;
   final Set<String> readNotifications;
   final Map<String, String> reportedPosts;
   final RequestState<CandidateBackendSnapshot> backendRequest;
@@ -124,7 +116,6 @@ class CandidateState {
           Map<String, List<int>>? quizAttempts,
           Map<String, List<int>>? quizAnswers,
           Map<String, List<DentalPost>>? asks,
-          Map<String, List<DentalPost>>? conversations,
           Set<String>? readNotifications,
           Map<String, String>? reportedPosts,
           RequestState<CandidateBackendSnapshot>? backendRequest,
@@ -146,7 +137,6 @@ class CandidateState {
         quizAttempts: quizAttempts ?? this.quizAttempts,
         quizAnswers: quizAnswers ?? this.quizAnswers,
         asks: asks ?? this.asks,
-        conversations: conversations ?? this.conversations,
         readNotifications: readNotifications ?? this.readNotifications,
         reportedPosts: reportedPosts ?? this.reportedPosts,
         backendRequest: backendRequest ?? this.backendRequest,
@@ -420,26 +410,6 @@ class CandidateCubit extends Cubit<CandidateState> {
     return true;
   }
 
-  bool message(String moduleId, String text, {String? parentId}) {
-    final module = DentalCatalog.module(moduleId);
-    if (module == null ||
-        !state.canAccessCourse(module) ||
-        text.trim().isEmpty) {
-      return false;
-    }
-    final posts = state.conversations[moduleId] ?? [];
-    if (parentId != null && !posts.any((post) => post.id == parentId)) {
-      return false;
-    }
-    final post = DentalPost('${moduleId}_${posts.length + 1}', text.trim(),
-        parentId: parentId);
-    emit(state.copyWith(conversations: {
-      ...state.conversations,
-      moduleId: [...posts, post]
-    }));
-    return true;
-  }
-
   bool reportAsk(String lectureId, String postId, String reason) {
     if (!_canAccessLecture(lectureId) || reason.trim().isEmpty) return false;
     if (!(state.asks[lectureId] ?? []).any((post) => post.id == postId)) {
@@ -448,22 +418,6 @@ class CandidateCubit extends Cubit<CandidateState> {
     emit(state.copyWith(reportedPosts: {
       ...state.reportedPosts,
       'ask:$lectureId:$postId': reason.trim(),
-    }));
-    return true;
-  }
-
-  bool reportCourseMessage(String moduleId, String postId, String reason) {
-    final module = DentalCatalog.module(moduleId);
-    if (module == null ||
-        !state.canAccessCourse(module) ||
-        reason.trim().isEmpty ||
-        !(state.conversations[moduleId] ?? [])
-            .any((post) => post.id == postId)) {
-      return false;
-    }
-    emit(state.copyWith(reportedPosts: {
-      ...state.reportedPosts,
-      'course:$moduleId:$postId': reason.trim(),
     }));
     return true;
   }

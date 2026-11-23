@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:cources/src/imports/imports.dart';
 import 'package:cources/src/features/learning/presentation/widgets/medical_ui.dart';
 import '../../domain/dental_catalog.dart';
 import '../bloc/candidate_cubit.dart';
-import '../bloc/candidate_api_cubit.dart';
+import '../bloc/lecture_ask_cubit.dart';
 import '../widgets/dental_access_gate.dart';
+import '../../../../services/api/academy_dto.dart';
 import '../../../../services/api/api_runtime.dart';
-import '../../../../services/api/api_dto.dart';
+import 'academy_shared.dart';
 
 Future<void> _saveLocalReport(
     BuildContext context, bool Function(String reason) save) async {
@@ -42,7 +45,7 @@ class DentalAskScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      return _RemoteDiscussionScreen(courseId: moduleId, lectureId: lectureId);
+      return LectureAskView(lectureId: lectureId);
     }
     final module = DentalCatalog.module(moduleId);
     if (module == null || DentalCatalog.lecture(moduleId, lectureId) == null) {
@@ -99,8 +102,9 @@ class DentalAskDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      return _RemoteDiscussionDetail(
-          courseId: moduleId, lectureId: lectureId, postId: postId);
+      // Replies are shown inline on the list, so a deep link to one question
+      // lands on the thread that contains it rather than a dead end.
+      return LectureAskView(lectureId: lectureId);
     }
     final module = DentalCatalog.module(moduleId);
     if (module == null || DentalCatalog.lecture(moduleId, lectureId) == null) {
@@ -140,16 +144,12 @@ class DentalAskDetailScreen extends StatelessWidget {
                   child: MedicalPanel(
                       child: AppListTile(
                           title: reply.text,
+                          // Replies are written by instructors only.
                           subtitle: reply.pending
                               ? 'dental.moderationPending'.tr()
-                              : 'dental.sampleDiscussion'.tr()))),
+                              : 'dental.instructorReply'.tr()))),
             if (posts.where((item) => item.parentId == postId).isEmpty)
               Text('dental.noReplies'.tr()),
-            AppButton(
-                label: 'dental.addReply'.tr(),
-                onPressed: () => context.pushNamed('dentalAskCompose',
-                    pathParameters: {'module': moduleId, 'lecture': lectureId},
-                    queryParameters: {'reply': postId})),
             TextButton(
                 onPressed: reported
                     ? null
@@ -191,10 +191,9 @@ class _DentalAskComposeScreenState extends State<DentalAskComposeScreen> {
   @override
   Widget build(BuildContext context) {
     if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      return _RemoteDiscussionCompose(
-          courseId: widget.moduleId,
-          lectureId: widget.lectureId,
-          parentId: widget.replyTo);
+      // The composer lives under the list now; this route keeps working for
+      // anything that still links to it.
+      return LectureAskView(lectureId: widget.lectureId);
     }
     final module = DentalCatalog.module(widget.moduleId);
     if (module == null ||
@@ -240,143 +239,23 @@ class _DentalAskComposeScreenState extends State<DentalAskComposeScreen> {
   }
 }
 
-class DentalConversationScreen extends StatefulWidget {
-  const DentalConversationScreen({super.key, required this.moduleId});
-  final String moduleId;
+/// Lecture Q&A, as the client signed it off: every candidate sees every
+/// question and the instructor's reply, and can add a question at the bottom.
+///
+/// The endpoints are not delivered yet, so [LectureAskRepository] answers with
+/// an empty list and this renders its empty state. Submitting reports the real
+/// reason instead of faking a send — see `PendingLectureAskRepository`.
+class LectureAskView extends StatefulWidget {
+  const LectureAskView({super.key, required this.lectureId});
+
+  final String lectureId;
+
   @override
-  State<DentalConversationScreen> createState() =>
-      _DentalConversationScreenState();
+  State<LectureAskView> createState() => _LectureAskViewState();
 }
 
-class _DentalConversationScreenState extends State<DentalConversationScreen> {
-  final controller = TextEditingController();
-  String? replyTo;
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      return _RemoteDiscussionScreen(courseId: widget.moduleId);
-    }
-    final module = DentalCatalog.module(widget.moduleId);
-    if (module == null) {
-      return MedicalScreen(
-          title: 'dental.courseConversation'.tr(),
-          children: [Text('mvp.unavailable'.tr())]);
-    }
-    final candidate = context.watch<CandidateCubit>().state;
-    final posts = candidate.conversations[widget.moduleId] ?? [];
-    return DentalAccessGate(
-        level: module.level,
-        courseId: module.id,
-        child:
-            MedicalScreen(title: 'dental.courseConversation'.tr(), children: [
-          Text('dental.localDiscussionNotice'.tr()),
-          if (posts.isEmpty)
-            MedicalEmpty(
-                icon: Icons.forum_outlined,
-                title: 'dental.noMessages'.tr(),
-                message: 'dental.conversationEmptyHint'.tr()),
-          for (final post in posts)
-            MedicalPanel(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  if (post.parentId != null)
-                    Text('↳ ${'dental.reply'.tr()}',
-                        style: context.textTheme.bodySmall),
-                  Text(post.text),
-                  Text(
-                      post.pending
-                          ? 'dental.moderationPending'.tr()
-                          : 'dental.sampleDiscussion'.tr(),
-                      style: context.textTheme.bodySmall),
-                  Row(children: [
-                    TextButton(
-                        onPressed: () => setState(() => replyTo = post.id),
-                        child: Text('dental.reply'.tr())),
-                    TextButton(
-                        onPressed: candidate.reportedPosts.containsKey(
-                                'course:${widget.moduleId}:${post.id}')
-                            ? null
-                            : () => _saveLocalReport(
-                                context,
-                                (reason) => context
-                                    .read<CandidateCubit>()
-                                    .reportCourseMessage(
-                                        widget.moduleId, post.id, reason)),
-                        child: Text((candidate.reportedPosts.containsKey(
-                                    'course:${widget.moduleId}:${post.id}')
-                                ? 'dental.reportSavedLocally'
-                                : 'dental.reportContent')
-                            .tr())),
-                  ]),
-                ])),
-          if (replyTo != null)
-            MedicalPanel(
-                child: Row(children: [
-              Expanded(child: Text('dental.replying'.tr())),
-              AppIconButton(
-                  icon: Icons.close,
-                  tooltip: 'mvp.cancel'.tr(),
-                  onPressed: () => setState(() => replyTo = null)),
-            ])),
-          TextField(
-              controller: controller,
-              maxLines: 3,
-              decoration: InputDecoration(
-                  labelText: 'dental.yourMessage'.tr(),
-                  border: const OutlineInputBorder())),
-          AppButton(
-              label: 'dental.saveLocalMessage'.tr(),
-              onPressed: () {
-                if (controller.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('dental.required'.tr())));
-                  return;
-                }
-                final saved = context.read<CandidateCubit>().message(
-                    widget.moduleId, controller.text,
-                    parentId: replyTo);
-                if (saved) {
-                  controller.clear();
-                  setState(() => replyTo = null);
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text('dental.questionUnavailable'.tr())));
-                }
-              }),
-        ]));
-  }
-}
-
-class _RemoteDiscussionScreen extends StatefulWidget {
-  const _RemoteDiscussionScreen({required this.courseId, this.lectureId});
-  final String courseId;
-  final String? lectureId;
-
-  @override
-  State<_RemoteDiscussionScreen> createState() =>
-      _RemoteDiscussionScreenState();
-}
-
-class _RemoteDiscussionScreenState extends State<_RemoteDiscussionScreen> {
-  final controller = TextEditingController();
-  bool sending = false;
-  bool sent = false;
-
-  String get key =>
-      CandidateApiCubit.discussionKey(widget.courseId, widget.lectureId);
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
+class _LectureAskViewState extends State<LectureAskView> {
+  final _controller = TextEditingController();
 
   @override
   void initState() {
@@ -384,300 +263,220 @@ class _RemoteDiscussionScreenState extends State<_RemoteDiscussionScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  void _load() {
-    if (mounted) {
-      context
-          .read<CandidateApiCubit>()
-          .loadDiscussion(widget.courseId, lectureId: widget.lectureId);
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final request = context.watch<CandidateApiCubit>().state.discussions[key];
-    return MedicalScreen(
-        title: widget.lectureId == null
-            ? 'dental.courseConversation'.tr()
-            : 'dental.lectureAsk'.tr(),
-        children: [
-          Text('dental.serverDiscussionNotice'.tr()),
-          if (widget.lectureId != null && request is RequestSuccess)
-            AppButton(
-                label: 'dental.askQuestion'.tr(),
-                onPressed: () =>
-                    context.pushNamed('dentalAskCompose', pathParameters: {
-                      'module': widget.courseId,
-                      'lecture': widget.lectureId!,
-                    })),
-          switch (request) {
-            null ||
-            RequestInitial() ||
-            RequestLoading() =>
-              const _DiscussionSkeleton(),
-            RequestFailure(:final failure) =>
-              _RemoteDiscussionError(failure: failure, retry: _load),
-            RequestSuccess(:final data) => data.items.isEmpty
-                ? MedicalEmpty(
-                    icon: Icons.forum_outlined,
-                    title: widget.lectureId == null
-                        ? 'dental.noMessages'.tr()
-                        : 'dental.noQuestions'.tr(),
-                    message: 'dental.conversationEmptyHint'.tr())
-                : Column(
-                    children: [
-                      for (final (index, post) in data.items
-                          .where((item) => item.parentId == null)
-                          .indexed)
-                        StaggeredEntrance(
-                          index: index,
-                          child: PressableScale(
-                            child: MedicalPanel(
-                              child: AppListTile(
-                                title: post.body,
-                                subtitle:
-                                    _moderationLabel(post.moderationStatus)
-                                        .tr(),
-                                leading: const Icon(Icons.forum_outlined),
-                                onTap: widget.lectureId == null
-                                    ? null
-                                    : () => context.pushNamed('dentalAskDetail',
-                                            pathParameters: {
-                                              'module': widget.courseId,
-                                              'lecture': widget.lectureId!,
-                                              'post': post.id,
-                                            }),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-          },
-          if (widget.lectureId == null && request is RequestSuccess) ...[
-            TextField(
-                controller: controller,
-                maxLines: 3,
-                enabled: !sending,
-                decoration: InputDecoration(
-                    labelText: 'dental.yourMessage'.tr(),
-                    border: const OutlineInputBorder())),
-            AppButton(
-                label: 'dental.submit'.tr(),
-                isLoading: sending,
-                isSuccess: sent,
-                onPressed: sending || sent ? null : _sendConversation),
-          ],
-        ]);
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
-  Future<void> _sendConversation() async {
-    if (controller.text.trim().isEmpty) {
+  void _load() {
+    if (!mounted) return;
+    unawaited(context.read<LectureAskCubit>().load(widget.lectureId));
+  }
+
+  Future<void> _submit() async {
+    final body = _controller.text.trim();
+    if (body.isEmpty) {
       showGlobalToast(message: 'dental.required'.tr(), status: 'error');
       return;
     }
-    setState(() => sending = true);
-    await context
-        .read<CandidateApiCubit>()
-        .postDiscussion(widget.courseId, controller.text.trim());
+    final cubit = context.read<LectureAskCubit>();
+    final sent = await cubit.submit(widget.lectureId, body);
     if (!mounted) return;
-    setState(() => sending = false);
-    final request = context.read<CandidateApiCubit>().state.discussions[key];
-    if (request is RequestSuccess) {
-      controller.clear();
-      setState(() => sent = true);
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
-        if (mounted) setState(() => sent = false);
-      });
-    } else if (request case RequestFailure(:final failure)) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(failure.message)));
+    if (sent) {
+      _controller.clear();
+      showGlobalToast(message: 'dental.questionSubmitted'.tr());
+      return;
     }
+    // Not sent. Say why, in the server's own words where there are any.
+    final failure = cubit.state.submitFailure;
+    showGlobalToast(
+      message: failure == null
+          ? 'dental.questionUnavailable'.tr()
+          : apiFailureCopy(failure).message,
+      status: 'error',
+    );
   }
-}
-
-class _DiscussionSkeleton extends StatelessWidget {
-  const _DiscussionSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    final color = context.colors.surfaceContainerHighest;
-    Widget bar(double width) => Container(
-          width: width,
-          height: 11,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(8),
-          ),
-        );
-    return AppSkeleton(
-      child: Column(
-        children: [
-          for (var index = 0; index < 2; index++)
-            MedicalPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  bar(double.infinity),
-                  SizedBox(height: AppSpacing.sm),
-                  bar(150),
-                ],
-              ),
-            ),
-        ],
-      ),
+    final cubit = context.watch<LectureAskCubit>();
+    final state = cubit.state;
+
+    return MedicalScreen(
+      title: 'dental.lectureAsk'.tr(),
+      onRefresh: () async => _load(),
+      children: [
+        MedicalHeading('dental.questionsHeading'.tr()),
+        academyState<List<LectureQuestionDto>>(
+          state.questions,
+          onRetry: _load,
+          success: (questions) => questions.isEmpty
+              ? MedicalEmpty(
+                  key: const Key('lecture-ask-empty'),
+                  icon: Icons.question_answer_outlined,
+                  title: 'dental.noQuestions'.tr(),
+                  message: 'dental.askEmptyHintReadOnly'.tr(),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, question) in questions.indexed)
+                      StaggeredEntrance(
+                        index: index,
+                        child: _QuestionCard(question: question),
+                      ),
+                  ],
+                ),
+        ),
+        SizedBox(height: AppSpacing.md),
+        _AskComposer(
+          controller: _controller,
+          submitting: state.submitting,
+          onSubmit: _submit,
+        ),
+      ],
     );
   }
 }
 
-class _RemoteDiscussionDetail extends StatelessWidget {
-  const _RemoteDiscussionDetail(
-      {required this.courseId, required this.lectureId, required this.postId});
-  final String courseId;
-  final String lectureId;
-  final String postId;
+/// One question with the instructor's reply underneath it.
+class _QuestionCard extends StatelessWidget {
+  const _QuestionCard({required this.question});
+
+  final LectureQuestionDto question;
 
   @override
   Widget build(BuildContext context) {
-    final request = context
-        .watch<CandidateApiCubit>()
-        .state
-        .discussions[CandidateApiCubit.discussionKey(courseId, lectureId)];
-    final items = switch (request) {
-      RequestSuccess(:final data) => data.items,
-      _ => const <ApiDiscussionPostDto>[],
-    };
-    final post = items.where((item) => item.id == postId).firstOrNull;
-    return MedicalScreen(title: 'dental.questionDetails'.tr(), children: [
-      switch (request) {
-        null ||
-        RequestInitial() ||
-        RequestLoading() =>
-          const _DiscussionSkeleton(),
-        RequestFailure(:final failure) => _RemoteDiscussionError(
-            failure: failure,
-            retry: () {
-              context
-                  .read<CandidateApiCubit>()
-                  .loadDiscussion(courseId, lectureId: lectureId);
-            }),
-        RequestSuccess() when post == null => MedicalEmpty(
-            icon: Icons.error_outline,
-            title: 'dental.questionUnavailable'.tr(),
-            message: 'dental.tryAgain'.tr()),
-        RequestSuccess() => Column(children: [
-            MedicalPanel(
+    final answer = question.answer;
+    return Padding(
+      padding: EdgeInsets.only(bottom: AppSpacing.sm),
+      child: MedicalPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.help_outline, color: context.colors.primary),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    question.isMine
+                        ? 'dental.yourQuestion'.tr()
+                        : question.authorName,
+                    style: context.textTheme.labelLarge
+                        ?.copyWith(color: context.colors.onSurfaceVariant),
+                  ),
+                ),
+                if (question.askedAt case final asked?)
+                  Text(
+                    _day(context, asked),
+                    style: context.textTheme.bodySmall
+                        ?.copyWith(color: context.colors.onSurfaceVariant),
+                  ),
+              ],
+            ),
+            SizedBox(height: AppSpacing.xs),
+            Text(question.body, style: context.textTheme.bodyLarge),
+            SizedBox(height: AppSpacing.sm),
+            if (answer == null)
+              Row(
+                children: [
+                  Icon(Icons.schedule_outlined,
+                      size: 16, color: context.colors.onSurfaceVariant),
+                  SizedBox(width: AppSpacing.xs),
+                  Text(
+                    'dental.awaitingReply'.tr(),
+                    style: context.textTheme.bodySmall
+                        ?.copyWith(color: context.colors.onSurfaceVariant),
+                  ),
+                ],
+              )
+            else
+              // The instructor reply is read-only: candidates never author one.
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: context.colors.surfaceContainerHighest,
+                  borderRadius: AppBorders.card,
+                ),
                 child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  MedicalHeading(post!.body),
-                  Text(_moderationLabel(post.moderationStatus).tr()),
-                ])),
-            for (final reply in items.where((item) => item.parentId == postId))
-              MedicalPanel(child: Text(reply.body)),
-            AppButton(
-                label: 'dental.addReply'.tr(),
-                onPressed: () => context.pushNamed('dentalAskCompose',
-                    pathParameters: {'module': courseId, 'lecture': lectureId},
-                    queryParameters: {'reply': postId})),
-          ]),
-      },
-    ]);
-  }
-}
-
-class _RemoteDiscussionCompose extends StatefulWidget {
-  const _RemoteDiscussionCompose(
-      {required this.courseId, required this.lectureId, this.parentId});
-  final String courseId;
-  final String? lectureId;
-  final String? parentId;
-
-  @override
-  State<_RemoteDiscussionCompose> createState() =>
-      _RemoteDiscussionComposeState();
-}
-
-class _RemoteDiscussionComposeState extends State<_RemoteDiscussionCompose> {
-  final controller = TextEditingController();
-  bool sending = false;
-  bool sent = false;
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.verified_outlined,
+                            size: 16, color: context.appColors.success),
+                        SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            '${'dental.instructorReply'.tr()} · '
+                            '${answer.authorName}',
+                            style: context.textTheme.labelLarge?.copyWith(
+                                color: context.appColors.success),
+                          ),
+                        ),
+                        if (answer.answeredAt case final answered?)
+                          Text(
+                            _day(context, answered),
+                            style: context.textTheme.bodySmall?.copyWith(
+                                color: context.colors.onSurfaceVariant),
+                          ),
+                      ],
+                    ),
+                    SizedBox(height: AppSpacing.xs),
+                    Text(answer.body, style: context.textTheme.bodyMedium),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
+  String _day(BuildContext context, DateTime value) =>
+      DateFormat.yMMMd(context.locale.toString()).format(value.toLocal());
+}
+
+/// The submit-a-question field, pinned under the list.
+class _AskComposer extends StatelessWidget {
+  const _AskComposer({
+    required this.controller,
+    required this.submitting,
+    required this.onSubmit,
+  });
+
+  final TextEditingController controller;
+  final bool submitting;
+  final Future<void> Function() onSubmit;
+
   @override
-  Widget build(BuildContext context) => MedicalScreen(
-        title: widget.lectureId == null
-            ? 'dental.courseConversation'.tr()
-            : widget.parentId == null
-                ? 'dental.askQuestion'.tr()
-                : 'dental.addReply'.tr(),
-        children: [
-          Text('dental.serverDiscussionNotice'.tr()),
-          TextField(
+  Widget build(BuildContext context) => MedicalPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MedicalHeading('dental.askQuestion'.tr()),
+            SizedBox(height: AppSpacing.sm),
+            AppTextArea(
+              key: const Key('lecture-ask-input'),
               controller: controller,
+              hint: 'dental.yourQuestion'.tr(),
+              enabled: !submitting,
+              minLines: 2,
               maxLines: 5,
-              enabled: !sending,
-              decoration: InputDecoration(
-                  labelText: 'dental.yourMessage'.tr(),
-                  border: const OutlineInputBorder())),
-          AppButton(
+            ),
+            SizedBox(height: AppSpacing.sm),
+            AppButton(
+              key: const Key('lecture-ask-submit'),
               label: 'dental.submit'.tr(),
-              isLoading: sending,
-              onPressed: sending ? null : _submit),
-        ],
-      );
-
-  Future<void> _submit() async {
-    if (controller.text.trim().isEmpty) {
-      showGlobalToast(message: 'dental.required'.tr(), status: 'error');
-      return;
-    }
-    setState(() => sending = true);
-    await context.read<CandidateApiCubit>().postDiscussion(
-          widget.courseId,
-          controller.text.trim(),
-          lectureId: widget.lectureId,
-          parentId: widget.parentId,
-        );
-    if (!mounted) return;
-    setState(() => sending = false);
-    final key =
-        CandidateApiCubit.discussionKey(widget.courseId, widget.lectureId);
-    final request = context.read<CandidateApiCubit>().state.discussions[key];
-    if (request is RequestSuccess) {
-      context.pop();
-    } else if (request case RequestFailure(:final failure)) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(failure.message)));
-    }
-  }
-}
-
-class _RemoteDiscussionError extends StatelessWidget {
-  const _RemoteDiscussionError({required this.failure, required this.retry});
-  final Failure failure;
-  final VoidCallback retry;
-
-  @override
-  Widget build(BuildContext context) => MedicalEmpty(
-        icon: failure is ForbiddenFailure
-            ? Icons.lock_outline
-            : Icons.cloud_off_outlined,
-        title: failure is ForbiddenFailure
-            ? 'status.forbidden'.tr()
-            : 'status.server'.tr(),
-        message: failure.message,
-        action: AppButton(label: 'status.retry'.tr(), onPressed: retry),
+              isFullWidth: true,
+              isLoading: submitting,
+              onPressed: submitting ? null : () => unawaited(onSubmit()),
+            ),
+          ],
+        ),
       );
 }
-
-String _moderationLabel(String status) => switch (status) {
-      'pending' => 'dental.moderationPending',
-      'approved' => 'dental.sampleDiscussion',
-      'rejected' => 'dental.moderationRejected',
-      _ => 'status.server',
-    };

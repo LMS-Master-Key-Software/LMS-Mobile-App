@@ -31,7 +31,16 @@ abstract class AuthRemoteDataSource {
     required String password,
   });
 
-  FutureEither<void> changePassword({
+  /// Forced first-login replacement of the admin-issued password
+  /// (`POST /v1/auth/initial-password`).
+  FutureEither<void> changeInitialPassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  /// Voluntary change by the candidate (`POST /v1/auth/change-password`).
+  /// Returns the refreshed user record.
+  FutureEither<Map<String, dynamic>?> changePassword({
     required String currentPassword,
     required String newPassword,
   });

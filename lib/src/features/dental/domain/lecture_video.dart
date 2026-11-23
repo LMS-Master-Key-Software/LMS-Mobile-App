@@ -1,5 +1,3 @@
-import '../../../utils/typedefs.dart';
-
 enum VideoProvider { youtube, protectedHls, mock }
 
 sealed class VideoPlaybackSource {
@@ -41,29 +39,6 @@ class LectureCompletionPolicy {
 
   final double minimumWatchedRatio;
   final bool allowSeeking;
-}
-
-class LecturePlaybackAuthorization {
-  const LecturePlaybackAuthorization({
-    required this.source,
-    required this.expiresAt,
-    required this.resumeSeconds,
-    this.sessionId,
-    this.completionPolicy,
-  });
-
-  final VideoPlaybackSource source;
-  final DateTime expiresAt;
-  final int resumeSeconds;
-  final String? sessionId;
-  final LectureCompletionPolicy? completionPolicy;
-}
-
-abstract interface class LectureVideoRepository {
-  FutureEither<LecturePlaybackAuthorization> authorizePlayback(
-    String courseId,
-    String lectureId,
-  );
 }
 
 abstract interface class LecturePlayerController {

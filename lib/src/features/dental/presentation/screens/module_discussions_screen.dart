@@ -205,8 +205,6 @@ class DiscussionDetailScreen extends StatefulWidget {
 }
 
 class _DiscussionDetailScreenState extends State<DiscussionDetailScreen> {
-  final _composer = TextEditingController();
-
   void _load() => context
       .read<DiscussionsCubit>()
       .openThread(widget.moduleId, widget.threadId);
@@ -220,47 +218,13 @@ class _DiscussionDetailScreenState extends State<DiscussionDetailScreen> {
   }
 
   @override
-  void dispose() {
-    _composer.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final text = _composer.text.trim();
-    if (text.isEmpty) return;
-    final ok = await context
-        .read<DiscussionsCubit>()
-        .reply(widget.moduleId, widget.threadId, text);
-    if (mounted && ok) _composer.clear();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final cubit = context.watch<DiscussionsCubit>();
     final state = cubit.state;
     return MedicalScreen(
       title: 'dental.discussions'.tr(),
       onRefresh: () async => _load(),
-      bottom: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Expanded(
-                child: AppTextField(
-                    controller: _composer, label: 'dental.writeReply'.tr()),
-              ),
-              SizedBox(width: AppSpacing.sm),
-              AppIconButton(
-                icon: Icons.send,
-                onPressed: state.posting ? null : () => unawaited(_send()),
-                tooltip: 'dental.sendComment'.tr(),
-              ),
-            ],
-          ),
-        ),
-      ),
+      // Students read replies here; replying is an instructor action.
       children: [
         const MockModeBanner(),
         academyState<DiscussionThreadDto>(

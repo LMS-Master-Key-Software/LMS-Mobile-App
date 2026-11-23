@@ -28,7 +28,10 @@ void main() {
     );
   }
 
-  GoRouter buildRouter({ValueChanged<Uri>? onLogin}) {
+  GoRouter buildRouter({
+    ValueChanged<Uri>? onLogin,
+    ValueChanged<Uri>? onAuthRequired,
+  }) {
     return GoRouter(
       initialLocation: '/protected',
       routes: [
@@ -49,6 +52,13 @@ void main() {
         GoRoute(
           path: '/verify-email',
           builder: (context, state) => const Text('verify screen'),
+        ),
+        GoRoute(
+          path: '/auth-required',
+          builder: (context, state) {
+            onAuthRequired?.call(state.uri);
+            return const Text('auth required screen');
+          },
         ),
       ],
     );
@@ -93,16 +103,18 @@ void main() {
     expect(find.text('verify screen'), findsOneWidget);
   });
 
-  testWidgets('expired sessions return to login with a safe return path',
+  testWidgets('expired sessions return to auth required with a safe path',
       (tester) async {
     final expiry = StreamController<void>.broadcast();
     final repository = FakeAuthRepository()..restoredUser = verifiedUser;
-    Uri? loginUri;
+    Uri? authRequiredUri;
     addTearDown(() async {
       await repository.dispose();
       await expiry.close();
     });
-    final router = buildRouter(onLogin: (uri) => loginUri = uri);
+    final router = buildRouter(
+      onAuthRequired: (uri) => authRequiredUri = uri,
+    );
     addTearDown(router.dispose);
 
     await tester.pumpWidget(
@@ -118,10 +130,10 @@ void main() {
     expiry.add(null);
     await tester.pumpAndSettle();
 
-    expect(find.text('login screen'), findsOneWidget);
+    expect(find.text('auth required screen'), findsOneWidget);
     expect(find.text('protected content'), findsNothing);
-    expect(loginUri?.path, '/login');
-    expect(loginUri?.queryParameters['from'], '/protected');
-    expect(loginUri?.queryParameters['session'], 'expired');
+    expect(authRequiredUri?.path, '/auth-required');
+    expect(authRequiredUri?.queryParameters['from'], '/protected');
+    expect(authRequiredUri?.queryParameters['expired'], '1');
   });
 }

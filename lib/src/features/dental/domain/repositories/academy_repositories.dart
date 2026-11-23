@@ -27,7 +27,43 @@ abstract interface class AccountRepository {
 abstract interface class LearningCatalogRepository {
   FutureEither<List<LevelDto>> myLearning();
 
+  /// `GET /v1/modules/{module}` — one module with its lectures.
   FutureEither<ModuleDto> module(String moduleId);
+
+  /// `GET /v1/lectures/{lecture}` — one lecture.
+  FutureEither<LectureSummaryDto> lecture(String lectureId);
+
+  /// `GET /v1/resources/{resource}/download` — a short-lived signed URL.
+  FutureEither<ResourceDownloadDto> resourceDownload(String resourceId);
+
+  /// `GET /v1/levels/{level}` — one level with its modules.
+  FutureEither<LevelDto> level(String levelId);
+
+  /// `POST /v1/levels/{level}/start` — idempotent. Called whenever the
+  /// candidate opens a level; repeating it returns the same progress.
+  FutureEither<LevelProgressDto> startLevel(String levelId);
+
+  /// `GET /v1/levels/{level}/progress`.
+  ///
+  /// `null` means the level has not been started — a valid state, not an
+  /// error. Completion is read from here and never computed locally.
+  FutureEither<LevelProgressDto?> levelProgress(String levelId);
+}
+
+/// Academy announcements, read-only for the candidate.
+abstract interface class AnnouncementsRepository {
+  /// Newest first. An empty list is a valid answer, not an error.
+  FutureEither<List<AnnouncementDto>> announcements();
+}
+
+/// Lecture Q&A: the questions candidates asked and the instructor's replies.
+abstract interface class LectureAskRepository {
+  /// Every question on the lecture, each carrying its reply when answered.
+  FutureEither<List<LectureQuestionDto>> questions(String lectureId);
+
+  /// Posts a new question. Returns the failure as a value — the caller shows
+  /// it rather than throwing.
+  FutureEitherVoid submitQuestion(String lectureId, String body);
 }
 
 /// Lecture PDF attachments.

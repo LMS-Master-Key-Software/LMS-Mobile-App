@@ -89,6 +89,7 @@ class CandidateAssessment extends Equatable {
     this.canStart,
     this.unavailableReason,
     this.lastAttemptId,
+    this.levelId,
   });
 
   final String id;
@@ -114,6 +115,12 @@ class CandidateAssessment extends Equatable {
   final String? unavailableReason;
   final String? lastAttemptId;
 
+  /// The level this assessment belongs to, when the server says so.
+  ///
+  /// Used to re-read `GET /v1/levels/{level}/progress` after a passing
+  /// attempt. Completion is still decided entirely by the server.
+  final String? levelId;
+
   bool get hasKnownAttemptsRemaining =>
       attemptsRemaining == null || attemptsRemaining! > 0;
 
@@ -134,5 +141,6 @@ class CandidateAssessment extends Equatable {
         canStart,
         unavailableReason,
         lastAttemptId,
+        levelId,
       ];
 }

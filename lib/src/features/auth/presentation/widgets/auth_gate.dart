@@ -47,12 +47,30 @@ class _AuthGateState extends State<AuthGate> {
     if (!mounted || generation != _checkGeneration) return;
     final failure = result.getLeft().toNullable();
     if (failure != null) {
-      if (failure is PasswordChangeRequiredFailure) {
-        _schedule(AppRoutes.changePassword);
-        return;
+      // Terminal account states own the whole screen and offer no retry: a
+      // suspended candidate must not sit behind a "try again" button.
+      switch (failure) {
+        case PasswordChangeRequiredFailure():
+          _schedule(AppRoutes.changePassword);
+          return;
+        case AccountSuspendedFailure():
+          await AuthTokenStore.instance.clear();
+          if (!mounted) return;
+          _schedule(Uri(
+            path: AppRoutes.accountSuspended,
+            queryParameters: {'reason': failure.message},
+          ).toString());
+          return;
+        case DeviceResetRequiredFailure():
+          _schedule(Uri(
+            path: AppRoutes.deviceLimit,
+            queryParameters: {'reason': failure.message},
+          ).toString());
+          return;
+        default:
+          setState(() => _accountError = failure.message);
+          return;
       }
-      setState(() => _accountError = failure.message);
-      return;
     }
     final flags = result.getRight().toNullable()!;
     if (flags.isNewlyRegistered) {
@@ -153,7 +171,7 @@ class _AuthGateState extends State<AuthGate> {
         _schedule(RouteAccess.loginUri(widget.location).toString());
       case SessionExpired():
         _schedule(
-          RouteAccess.loginUri(widget.location, sessionExpired: true)
+          RouteAccess.authRequiredUri(widget.location, sessionExpired: true)
               .toString(),
         );
     }

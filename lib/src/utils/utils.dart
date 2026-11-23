@@ -1,3 +1,4 @@
+export 'api_error_mapper.dart';
 export 'app_utils.dart';
 export 'async_state.dart';
 export 'debouncer.dart';

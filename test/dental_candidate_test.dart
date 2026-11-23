@@ -69,30 +69,18 @@ void main() {
       expect(candidate.state.status, VerificationStatus.blocked);
     });
 
-    test('discussion reports stay scoped to an entitled course', () {
+    test('question reports stay scoped to an entitled course', () {
       candidate.setDemoScenario(VerificationStatus.approved, level: 1);
       candidate.activateDemoCourse('foundations');
       expect(
           candidate.reportAsk('anatomy', 'sample_anatomy_1', 'spam'), isTrue);
-      expect(
-          candidate.reportCourseMessage(
-              'foundations', 'sample_foundations_1', 'other'),
-          isTrue);
       expect(candidate.state.reportedPosts['ask:anatomy:sample_anatomy_1'],
           'spam');
-      expect(
-          candidate
-              .state.reportedPosts['course:foundations:sample_foundations_1'],
-          'other');
       expect(candidate.reportAsk('anatomy', 'missing', 'spam'), isFalse);
       candidate.setDemoCourseStatus(
           'foundations', CourseEntitlementStatus.revoked);
       expect(
           candidate.reportAsk('anatomy', 'sample_anatomy_1', 'other'), isFalse);
-      expect(
-          candidate.reportCourseMessage(
-              'foundations', 'sample_foundations_1', 'spam'),
-          isFalse);
     });
 
     test('replies require a parent in the same protected discussion', () {
@@ -100,17 +88,10 @@ void main() {
       candidate.activateDemoCourse('foundations');
       expect(
           candidate.ask('anatomy', 'A question', parentId: 'missing'), isFalse);
-      expect(candidate.message('foundations', 'A reply', parentId: 'missing'),
-          isFalse);
       expect(candidate.ask('anatomy', 'A question'), isTrue);
-      expect(
-          candidate.message('foundations', 'A reply',
-              parentId: 'sample_foundations_1'),
-          isTrue);
       candidate.setDemoCourseStatus(
           'foundations', CourseEntitlementStatus.revoked);
       expect(candidate.ask('anatomy', 'Denied'), isFalse);
-      expect(candidate.message('foundations', 'Denied'), isFalse);
     });
 
     test(
@@ -139,7 +120,7 @@ void main() {
       expect(candidate.state.status, VerificationStatus.unregistered);
     });
 
-    test('quiz attempts and separate lecture Ask and course conversation', () {
+    test('quiz attempts and lecture Ask stay per lecture', () {
       candidate.submitQuiz('anatomy', [0, 2]);
       expect(candidate.state.quizAttempts, isEmpty);
       candidate.setDemoScenario(VerificationStatus.approved, level: 1);
@@ -151,10 +132,8 @@ void main() {
       candidate.ask('anatomy', 'Which landmark is used?');
       final question = candidate.state.asks['anatomy']!.last;
       candidate.ask('anatomy', 'The mental foramen?', parentId: question.id);
-      candidate.message('foundations', 'General course discussion');
       expect(candidate.state.asks['anatomy'], hasLength(4));
-      expect(candidate.state.conversations['foundations'], hasLength(2));
-      expect(candidate.state.conversations['anatomy'], isNull);
+      expect(candidate.state.asks['foundations'], isNull);
     });
 
     test('recent lecture history respects level access and resets per demo',
@@ -190,9 +169,7 @@ void main() {
       expect(candidate.state.canAccessCourse(foundations, now: now), true);
       expect(candidate.state.canAccessCourse(assessment, now: now), false);
       candidate.submitQuiz('history', [0, 1]);
-      candidate.message('assessment', 'Denied');
       expect(candidate.state.quizAttempts['history'], isNull);
-      expect(candidate.state.conversations['assessment'], isNull);
       candidate.activateDemoCourse('assessment',
           activatedAt: now.subtract(const Duration(days: 1)));
       expect(candidate.state.canAccessCourse(assessment, now: now), true);
@@ -207,11 +184,9 @@ void main() {
       candidate.savePosition('anatomy', 30);
       candidate.submitQuiz('anatomy', [0, 1]);
       candidate.ask('anatomy', 'Denied');
-      candidate.message('foundations', 'Denied');
       expect(candidate.state.positions['anatomy'], isNull);
       expect(candidate.state.quizAttempts['anatomy'], isNull);
       expect(candidate.state.asks['anatomy'], hasLength(2));
-      expect(candidate.state.conversations['foundations'], hasLength(1));
       candidate.setDemoCourseStatus(
           'assessment', CourseEntitlementStatus.suspended);
       expect(candidate.state.canAccessCourse(assessment), false);

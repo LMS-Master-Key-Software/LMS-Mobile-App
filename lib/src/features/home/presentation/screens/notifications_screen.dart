@@ -6,6 +6,7 @@ import 'package:cources/src/features/dental/presentation/bloc/candidate_api_cubi
 import 'package:cources/src/features/dental/domain/dental_catalog.dart';
 import 'package:cources/src/features/dental/domain/course_entitlement.dart';
 import 'package:cources/src/services/api/api_runtime.dart';
+import '../../../dental/presentation/screens/level_screens.dart';
 
 String _entitlementLabel(CourseEntitlementStatus status) => switch (status) {
       CourseEntitlementStatus.active => 'dental.courseActive',
@@ -125,7 +126,7 @@ class NotificationDetailScreen extends StatelessWidget {
         ])),
         AppButton(
             label: 'dental.myLevel'.tr(),
-            onPressed: () => context.pushNamed('myLevel')),
+            onPressed: () => openLevelLibrary(context)),
       ]);
     }
     return MedicalScreen(title: 'medical.notifications'.tr(), children: [

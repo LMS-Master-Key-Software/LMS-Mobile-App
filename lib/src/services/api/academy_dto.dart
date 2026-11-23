@@ -1,5 +1,7 @@
+import '../../features/dental/domain/lecture_video.dart';
 import '../../utils/failure.dart';
 import 'api_dto.dart';
+import 'lecture_video_source.dart';
 
 /// Parsing helpers shared by the academy DTOs.
 ///
@@ -9,6 +11,10 @@ import 'api_dto.dart';
 /// server broke the contract.
 String requiredString(Map<String, Object?> json, String key) {
   final value = json[key];
+  // Every id in the API is declared `integer`, so JSON delivers it as a
+  // number. Rejecting that would fail the whole learning tree on the first
+  // real response, so a number is accepted and rendered as its digits.
+  if (value is num) return '$value';
   if (value is! String || value.isEmpty) {
     throw ServerFailure('Invalid response: "$key" must be a non-empty string.');
   }
@@ -30,25 +36,42 @@ bool requiredBool(Map<String, Object?> json, String key) {
   return value;
 }
 
+/// Reads a flag, tolerating the shapes a JSON API actually sends.
+///
+/// A bare `value is bool` check is unsafe here: a backend that serialises a
+/// tinyint sends `1`/`0`, which would silently fall back to [fallback]. For
+/// `locked` that turns a locked lecture into an open one, so 1/0 and
+/// "true"/"false" are read as the booleans they stand for. Anything the
+/// server did not send at all still falls back.
 bool optionalBool(Map<String, Object?> json, String key,
     {bool fallback = false}) {
   final value = json[key];
-  return value is bool ? value : fallback;
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) {
+    final text = value.trim().toLowerCase();
+    if (text == 'true' || text == '1') return true;
+    if (text == 'false' || text == '0') return false;
+  }
+  return fallback;
 }
 
-int requiredInt(Map<String, Object?> json, String key) {
+int requiredInt(Map<String, Object?> json, String key, {int fallback = 0}) {
   final value = json[key];
   if (value is int) return value;
+  if (value is num) return value.toInt();
   if (value is String) {
     final parsed = int.tryParse(value);
     if (parsed != null) return parsed;
   }
-  throw ServerFailure('Invalid response: "$key" must be an integer.');
+  // بدل ما يضرب إيرور، هيرجع القيمة الافتراضية لو الحقل مش موجود
+  return fallback;
 }
 
 int? optionalInt(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is int) return value;
+  if (value is num) return value.toInt();
   if (value is String) return int.tryParse(value);
   return null;
 }
@@ -64,6 +87,20 @@ DateTime? optionalDate(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is! String || value.isEmpty) return null;
   return DateTime.tryParse(value);
+}
+
+/// Orders a list by the server's `sort_order`.
+///
+/// The payload order is kept for ties: `List.sort` is not stable in Dart, so
+/// the original index is the tiebreaker. Without it, two modules sharing a
+/// `sort_order` could swap places between two reads of the same response.
+List<T> sortedBySortOrder<T>(List<T> items, int Function(T) sortOrderOf) {
+  final indexed = items.indexed.toList()
+    ..sort((a, b) {
+      final byOrder = sortOrderOf(a.$2).compareTo(sortOrderOf(b.$2));
+      return byOrder != 0 ? byOrder : a.$1.compareTo(b.$1);
+    });
+  return indexed.map((entry) => entry.$2).toList(growable: false);
 }
 
 List<Map<String, Object?>> objectList(Object? value, String key) {
@@ -201,14 +238,36 @@ enum LockReason {
       };
 }
 
+/// The program a level belongs to, as `levels[].program` returns it.
+///
+/// Only `id` and `title` are served today; the title is what the My Learning
+/// header shows.
+class ProgramDto {
+  const ProgramDto({required this.id, required this.title});
+
+  final String id;
+  final String title;
+
+  factory ProgramDto.fromJson(Object? body) {
+    final json = apiObject(body);
+    return ProgramDto(
+      id: requiredString(json, 'id'),
+      title: requiredString(json, 'title'),
+    );
+  }
+}
+
 class LevelDto {
   const LevelDto({
     required this.id,
-    required this.number,
+    required this.sortOrder,
     required this.title,
     required this.locked,
     required this.lockReason,
     required this.modules,
+    this.programId,
+    this.slug,
+    this.program,
     this.description,
     this.completedModules = 0,
     this.totalModules = 0,
@@ -217,11 +276,20 @@ class LevelDto {
   });
 
   final String id;
-  final int number;
+
+  /// `sort_order` — the server's ordering, also the level's display number.
+  final int sortOrder;
   final String title;
   final bool locked;
   final LockReason lockReason;
+
+  /// Already ordered by `sort_order`.
   final List<ModuleDto> modules;
+  final String? programId;
+  final String? slug;
+
+  /// `null` when the response did not embed the program.
+  final ProgramDto? program;
   final String? description;
   final int completedModules;
   final int totalModules;
@@ -232,13 +300,25 @@ class LevelDto {
     final json = apiObject(body);
     return LevelDto(
       id: requiredString(json, 'id'),
-      number: requiredInt(json, 'number'),
+      // The API names this `sort_order`; `number` is accepted as the older
+      // spelling so a mixed deployment does not collapse every level to 1.
+      sortOrder: optionalInt(json, 'sort_order') ??
+          optionalInt(json, 'number') ??
+          1,
       title: requiredString(json, 'title'),
       locked: optionalBool(json, 'locked'),
       lockReason: LockReason.parse(optionalString(json, 'lock_reason')),
-      modules: objectList(json['modules'], 'modules')
-          .map<ModuleDto>(ModuleDto.fromJson)
-          .toList(growable: false),
+      modules: sortedBySortOrder(
+        objectList(json['modules'], 'modules')
+            .map<ModuleDto>(ModuleDto.fromJson)
+            .toList(),
+        (module) => module.sortOrder,
+      ),
+      programId: optionalString(json, 'program_id'),
+      slug: optionalString(json, 'slug'),
+      program: json['program'] == null
+          ? null
+          : ProgramDto.fromJson(json['program']),
       description: optionalString(json, 'description'),
       completedModules: optionalInt(json, 'completed_modules') ?? 0,
       totalModules: optionalInt(json, 'total_modules') ?? 0,
@@ -249,6 +329,86 @@ class LevelDto {
   }
 }
 
+/// Server-owned level lifecycle. The client never computes these values.
+enum LevelProgressStatus {
+  inProgress,
+  completed,
+  unknown;
+
+  static LevelProgressStatus parse(String? value) =>
+      switch (value?.trim().toLowerCase()) {
+        'in_progress' ||
+        'in-progress' ||
+        'inprogress' ||
+        'started' =>
+          LevelProgressStatus.inProgress,
+        'completed' ||
+        'complete' ||
+        'finished' =>
+          LevelProgressStatus.completed,
+        _ => LevelProgressStatus.unknown,
+      };
+}
+
+/// `POST /v1/levels/{level}/start` and `GET /v1/levels/{level}/progress`.
+///
+/// The server owns the completion decision and the pinned [releaseVersion].
+/// The app must never derive `completed` from counted modules or lectures:
+/// the API does not return the requirement list at all.
+class LevelProgressDto {
+  const LevelProgressDto({
+    required this.status,
+    this.startedAt,
+    required this.releaseVersion,
+    this.completedAt,
+    this.levelId,
+  });
+
+  final LevelProgressStatus status;
+
+  /// When the pin was taken, when the server reported it.
+  final DateTime? startedAt;
+
+  /// Non-null only once the server reports `completed`.
+  final DateTime? completedAt;
+
+  /// The release the candidate is pinned to. A newer published release does
+  /// not move an existing pin, so the app never asks for a restart.
+  final int releaseVersion;
+  final String? levelId;
+
+  bool get isCompleted => status == LevelProgressStatus.completed;
+  bool get isInProgress => status == LevelProgressStatus.inProgress;
+
+  factory LevelProgressDto.fromJson(Object? body) {
+    final json = apiData(body);
+    return LevelProgressDto(
+      status: LevelProgressStatus.parse(optionalString(json, 'status')),
+      // `started_at` and `release_version` appear in no published schema.
+      // `status` is the value this payload exists to carry, so a thin
+      // response degrades to a pin without a date rather than throwing the
+      // completion signal away with it.
+      startedAt: optionalDate(json, 'started_at'),
+      completedAt: optionalDate(json, 'completed_at'),
+      releaseVersion: optionalInt(json, 'release_version') ?? 0,
+      levelId:
+          optionalString(json, 'level_id') ?? optionalString(json, 'level'),
+    );
+  }
+
+  /// Parses a progress envelope where `data: null` is a valid answer.
+  ///
+  /// `null` means "no pin yet" — the level has not been started. It is not an
+  /// error and must never be rendered as one.
+  static LevelProgressDto? fromEnvelope(Object? body) {
+    if (body == null) return null;
+    if (body is Map && body.containsKey('data') && body['data'] == null) {
+      return null;
+    }
+    return LevelProgressDto.fromJson(body);
+  }
+}
+
 class ModuleDto {
   const ModuleDto({
     required this.id,
@@ -256,6 +416,8 @@ class ModuleDto {
     required this.locked,
     required this.lockReason,
     required this.lectures,
+    this.sortOrder = 0,
+    this.lecturesCount = 0,
     this.description,
     this.completedLectures = 0,
     this.totalLectures = 0,
@@ -267,7 +429,20 @@ class ModuleDto {
   final String title;
   final bool locked;
   final LockReason lockReason;
+
+  /// Empty in the level tree: `levels[].modules[]` carries counts only. The
+  /// lectures themselves arrive from `GET /v1/modules/{module}`.
   final List<LectureSummaryDto> lectures;
+
+  /// `sort_order` — the server's ordering within its level.
+  final int sortOrder;
+
+  /// `lectures_count` — how many lectures the module has.
+  ///
+  /// This is the only lecture number the level tree returns. It is a total,
+  /// not a completed/total pair: the API serves no per-module completion, so
+  /// [completedLectures] stays 0 against this backend.
+  final int lecturesCount;
   final String? description;
   final int completedLectures;
   final int totalLectures;
@@ -284,12 +459,51 @@ class ModuleDto {
       lectures: objectList(json['lectures'], 'lectures')
           .map<LectureSummaryDto>(LectureSummaryDto.fromJson)
           .toList(growable: false),
+      sortOrder: optionalInt(json, 'sort_order') ?? 0,
+      // Falls back to the embedded list so a module fetched on its own still
+      // reports a count.
+      lecturesCount: optionalInt(json, 'lectures_count') ??
+          objectList(json['lectures'], 'lectures').length,
       description: optionalString(json, 'description'),
       completedLectures: optionalInt(json, 'completed_lectures') ?? 0,
       totalLectures: optionalInt(json, 'total_lectures') ?? 0,
       hasExam: optionalBool(json, 'has_exam'),
       examAssessmentId: optionalString(json, 'exam_assessment_id') ??
           optionalString(json, 'assessment_id'),
+    );
+  }
+}
+
+/// A downloadable file attached to a lecture.
+///
+/// The file itself is never in this payload: [id] is exchanged for a
+/// short-lived signed URL through `GET /v1/resources/{resource}/download`.
+class LectureResourceDto {
+  const LectureResourceDto({
+    required this.id,
+    required this.title,
+    this.mimeType,
+    this.sizeBytes,
+  });
+
+  final String id;
+  final String title;
+  final String? mimeType;
+  final int? sizeBytes;
+
+  bool get isPdf => mimeType == 'application/pdf';
+
+  factory LectureResourceDto.fromJson(Object? body) {
+    final json = apiObject(body);
+    return LectureResourceDto(
+      id: requiredString(json, 'id'),
+      title: optionalString(json, 'title') ??
+          optionalString(json, 'name') ??
+          optionalString(json, 'file_name') ??
+          '—',
+      mimeType:
+          optionalString(json, 'mime_type') ?? optionalString(json, 'type'),
+      sizeBytes: optionalInt(json, 'size_bytes') ?? optionalInt(json, 'size'),
     );
   }
 }
@@ -306,6 +520,8 @@ class LectureSummaryDto {
     this.hasQuiz = false,
     this.attachmentsCount = 0,
     this.quizAssessmentId,
+    this.resources = const [],
+    this.video,
   });
 
   final String id;
@@ -319,8 +535,22 @@ class LectureSummaryDto {
   final int attachmentsCount;
   final String? quizAssessmentId;
 
+  /// The playable video, read straight from `GET /v1/lectures/{lecture}`.
+  ///
+  /// There is no playback-authorization call: the API returns the video with
+  /// the lecture. `null` means this lecture has no video attached — a normal
+  /// state, not an error. List payloads (level / module trees) usually omit
+  /// the video fields, so this is `null` there and populated on the detail
+  /// call.
+  final VideoPlaybackSource? video;
+
+  /// Files on the lecture. Absent from a list payload, present on
+  /// `GET /v1/lectures/{lecture}`; an empty list is normal either way.
+  final List<LectureResourceDto> resources;
+
   factory LectureSummaryDto.fromJson(Object? body) {
     final json = apiObject(body);
+    final video = LectureVideoSource.fromJson(json);
     return LectureSummaryDto(
       id: requiredString(json, 'id'),
       title: requiredString(json, 'title'),
@@ -328,11 +558,19 @@ class LectureSummaryDto {
       lockReason: LockReason.parse(optionalString(json, 'lock_reason')),
       completed: optionalBool(json, 'completed'),
       durationSeconds: optionalInt(json, 'duration_seconds') ?? 0,
-      hasVideo: optionalBool(json, 'has_video', fallback: true),
+      video: video,
+      // A resolved video proves there is one even when the flag is absent.
+      hasVideo: video != null || optionalBool(json, 'has_video', fallback: true),
       hasQuiz: optionalBool(json, 'has_quiz'),
       attachmentsCount: optionalInt(json, 'attachments_count') ?? 0,
       quizAssessmentId: optionalString(json, 'quiz_assessment_id') ??
           optionalString(json, 'assessment_id'),
+      resources: objectList(
+        json['resources'] ?? json['learning_resources'],
+        'resources',
+      ).map<LectureResourceDto>(LectureResourceDto.fromJson).toList(
+            growable: false,
+          ),
     );
   }
 }
@@ -389,6 +627,43 @@ class AttachmentViewUrlDto {
       throw const ServerFailure('Invalid attachment URL expiry.');
     }
     return AttachmentViewUrlDto(url: uri, expiresAt: expires);
+  }
+}
+
+class ResourceDownloadDto {
+  const ResourceDownloadDto({
+    required this.url,
+    this.expiresAt,
+    this.fileName,
+    this.mimeType,
+  });
+
+  final Uri url;
+  final DateTime? expiresAt;
+  final String? fileName;
+  final String? mimeType;
+
+  factory ResourceDownloadDto.fromJson(Object? body) {
+    final json = apiData(body);
+    final rawUrl = json['url'] ?? json['download_url'] ?? json['signed_url'];
+    final uri = Uri.tryParse(rawUrl is String ? rawUrl.trim() : '');
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw const ServerFailure('Invalid resource download URL.');
+    }
+    final rawExpiry = json['expires_at'];
+    final expiresAt = rawExpiry == null
+        ? null
+        : DateTime.tryParse(rawExpiry is String ? rawExpiry.trim() : '');
+    if (rawExpiry != null && expiresAt == null) {
+      throw const ServerFailure('Invalid resource download expiry.');
+    }
+    return ResourceDownloadDto(
+      url: uri,
+      expiresAt: expiresAt,
+      fileName:
+          optionalString(json, 'file_name') ?? optionalString(json, 'filename'),
+      mimeType: optionalString(json, 'mime_type'),
+    );
   }
 }
 
@@ -815,6 +1090,104 @@ class DeviceSessionDto {
       deviceName: optionalString(json, 'device_name'),
       boundAt: optionalDate(json, 'bound_at'),
       openRequest: open == null ? null : DeviceChangeRequestDto.fromJson(open),
+    );
+  }
+}
+
+// ───────────────────────────── Announcements ─────────────────────────────
+
+/// One academy announcement, read-only for the candidate.
+///
+/// Shape of `GET /v1/candidate/announcements`. Not delivered yet — see
+/// `PendingAnnouncementsRepository`.
+class AnnouncementDto {
+  const AnnouncementDto({
+    required this.id,
+    required this.title,
+    this.body,
+    this.publishedAt,
+  });
+
+  final String id;
+  final String title;
+  final String? body;
+  final DateTime? publishedAt;
+
+  factory AnnouncementDto.fromJson(Object? body) {
+    final json = apiObject(body);
+    return AnnouncementDto(
+      id: requiredString(json, 'id'),
+      title: requiredString(json, 'title'),
+      body: optionalString(json, 'body') ?? optionalString(json, 'content'),
+      publishedAt: optionalDate(json, 'published_at') ??
+          optionalDate(json, 'created_at'),
+    );
+  }
+}
+
+// ───────────────────────────── Lecture Q&A ─────────────────────────────
+
+/// One question a candidate asked on a lecture, with the instructor's reply
+/// when one has been published.
+///
+/// Shape of `GET /v1/lectures/{lecture}/questions`. Not delivered yet — see
+/// `PendingLectureAskRepository`.
+class LectureQuestionDto {
+  const LectureQuestionDto({
+    required this.id,
+    required this.body,
+    required this.authorName,
+    this.askedAt,
+    this.answer,
+    this.isMine = false,
+  });
+
+  final String id;
+  final String body;
+  final String authorName;
+  final DateTime? askedAt;
+
+  /// The instructor's reply. `null` while the question is still unanswered —
+  /// a normal state, not an error.
+  final LectureAnswerDto? answer;
+  final bool isMine;
+
+  bool get isAnswered => answer != null;
+
+  factory LectureQuestionDto.fromJson(Object? body) {
+    final json = apiObject(body);
+    final reply = json['answer'] ?? json['reply'];
+    return LectureQuestionDto(
+      id: requiredString(json, 'id'),
+      body: requiredString(json, 'body'),
+      authorName: optionalString(json, 'author_name') ?? '—',
+      askedAt:
+          optionalDate(json, 'asked_at') ?? optionalDate(json, 'created_at'),
+      answer: reply == null ? null : LectureAnswerDto.fromJson(reply),
+      isMine: optionalBool(json, 'is_mine'),
+    );
+  }
+}
+
+/// An instructor reply. Read-only: candidates never author one.
+class LectureAnswerDto {
+  const LectureAnswerDto({
+    required this.body,
+    required this.authorName,
+    this.answeredAt,
+  });
+
+  final String body;
+  final String authorName;
+  final DateTime? answeredAt;
+
+  factory LectureAnswerDto.fromJson(Object? body) {
+    final json = apiObject(body);
+    return LectureAnswerDto(
+      body: requiredString(json, 'body'),
+      authorName: optionalString(json, 'author_name') ?? '—',
+      answeredAt:
+          optionalDate(json, 'answered_at') ?? optionalDate(json, 'created_at'),
     );
   }
 }

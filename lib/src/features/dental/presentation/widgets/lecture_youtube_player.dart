@@ -58,7 +58,14 @@ class _LectureYoutubePlayerState extends State<LectureYoutubePlayer> {
   static double _sessionPlaybackRate = 1;
 
   static const _cueAttemptLimit = 40;
+
   static const _cueRetryDelay = Duration(milliseconds: 500);
+
+  /// True while a fullscreen entered from the fullscreen button is active.
+  ///
+  /// The controller clears `fullScreenOption.locked` by the time the exit
+  /// callback runs, so the entry mode is remembered here instead.
+  bool _lockedFullscreen = false;
 
   Timer? _cueTimer;
   int _cueAttempts = 0;
@@ -259,13 +266,22 @@ class _LectureYoutubePlayerState extends State<LectureYoutubePlayer> {
 
   void _onFullscreenChanged(bool fullscreen) {
     if (!fullscreen) {
-      unawaited(LecturePlayerPresentation.allowRotation());
+      // How fullscreen was entered decides how to leave it. A button-forced
+      // landscape has to be released by pinning portrait first; a
+      // rotation-triggered one is already following the device, so widening
+      // the orientations is enough.
+      final wasLocked = _lockedFullscreen;
+      _lockedFullscreen = false;
+      unawaited(wasLocked
+          ? LecturePlayerPresentation.exitLockedFullscreen()
+          : LecturePlayerPresentation.allowRotation());
       return;
     }
     // `locked` is true only when fullscreen was requested explicitly; a
     // rotation-triggered fullscreen must keep portrait available so rotating
     // back can exit again.
     final locked = widget.controller.value.fullScreenOption.locked;
+    _lockedFullscreen = locked;
     unawaited(locked
         ? LecturePlayerPresentation.enterLockedFullscreen()
         : LecturePlayerPresentation.enterRotatedFullscreen());

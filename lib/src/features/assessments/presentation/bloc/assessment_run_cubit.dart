@@ -13,12 +13,14 @@ class AssessmentRunCubit extends Cubit<AssessmentRunState> {
     required String assessmentId,
     required GetAssessment getAssessment,
     required StartAssessmentAttempt startAttempt,
+    required GetAssessmentAttempt getAttempt,
     required SaveAssessmentAnswer saveAnswer,
     required SubmitAssessmentAttempt submitAttempt,
     required DateTime Function() now,
   })  : _assessmentId = assessmentId,
         _getAssessment = getAssessment,
         _startAttempt = startAttempt,
+        _getAttempt = getAttempt,
         _saveAnswer = saveAnswer,
         _submitAttempt = submitAttempt,
         _now = now,
@@ -27,6 +29,7 @@ class AssessmentRunCubit extends Cubit<AssessmentRunState> {
   final String _assessmentId;
   final GetAssessment _getAssessment;
   final StartAssessmentAttempt _startAttempt;
+  final GetAssessmentAttempt _getAttempt;
   final SaveAssessmentAnswer _saveAnswer;
   final SubmitAssessmentAttempt _submitAttempt;
   final DateTime Function() _now;
@@ -80,18 +83,27 @@ class AssessmentRunCubit extends Cubit<AssessmentRunState> {
     );
   }
 
+  /// Re-reads the attempt from `GET /v1/attempts/{attempt}`.
+  ///
+  /// The server owns the attempt: it knows whether the window closed while
+  /// the app was in the background, and whether the attempt was already
+  /// submitted. Re-POSTing the attempts collection would be a write used as
+  /// a read, so the dedicated read is used instead.
   Future<void> refreshAttempt() async {
     final attempt = state.attemptData;
     if (attempt == null) return;
-    final result = await _startAttempt(_assessmentId);
+    final result = await _getAttempt(attempt.id);
     if (isClosed) return;
     result.fold(
       (failure) => emit(state.copyWith(actionFailure: failure)),
       (updated) {
         emit(state.copyWith(
           attempt: RequestSuccess(updated),
+          // The server's selections win per question; a local pick whose
+          // save is still in flight is not thrown away.
           answers: {...state.answers, ...updated.answers},
           expired: updated.isExpiredAt(_now()),
+          submittedAttemptId: updated.isSubmitted ? updated.id : null,
         ));
       },
     );
@@ -172,7 +184,16 @@ class AssessmentRunCubit extends Cubit<AssessmentRunState> {
         state.expired) {
       return false;
     }
-    if (!attempt.isExpiredAt(_now())) return false;
+    // Called when the app returns to the foreground. The countdown is only a
+    // UX aid, so ask the server what actually happened to the attempt before
+    // acting on the local clock.
+    await refreshAttempt();
+    if (isClosed) return false;
+    final current = state.attemptData;
+    if (current == null || current.isSubmitted || state.submitting) {
+      return false;
+    }
+    if (!current.isExpiredAt(_now())) return false;
     emit(state.copyWith(expired: true));
     if (_autoSubmitTriggered) return false;
     _autoSubmitTriggered = true;

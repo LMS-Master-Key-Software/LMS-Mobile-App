@@ -72,12 +72,21 @@ class _FakeRemoteDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  FutureEither<void> changePassword({
+  FutureEither<void> changeInitialPassword({
     required String currentPassword,
     required String newPassword,
   }) {
     changeCalls++;
     return Future.value(_result(null));
+  }
+
+  @override
+  FutureEither<Map<String, dynamic>?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    changeCalls++;
+    return Future.value(_result(updateData));
   }
 
   @override
@@ -111,9 +120,9 @@ void main() {
         password: 'Password1',
       );
 
-      final user = result.getRight().toNullable();
-      expect(user?.email, 'user@example.com');
-      expect(user?.name, 'Candidate');
+      final session = result.getRight().toNullable();
+      expect(session?.user.email, 'user@example.com');
+      expect(session?.user.name, 'Candidate');
     });
 
     test('login fails when the backend returns no user record', () async {

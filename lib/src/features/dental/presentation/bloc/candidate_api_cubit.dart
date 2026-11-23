@@ -2,7 +2,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:dio/dio.dart';
 
-import '../../domain/lecture_video.dart';
 import '../../../../services/api/api_dto.dart';
 import '../../../../services/api/candidate_api_gateway.dart';
 import '../../../../utils/async_state.dart';
@@ -17,11 +16,9 @@ class CandidateApiState {
     this.courseProgress = const {},
     this.lectures = const {},
     this.lectureDetails = const {},
-    this.playback = const {},
     this.progress = const {},
     this.quizzes = const {},
     this.quizResults = const {},
-    this.discussions = const {},
     this.notifications = const RequestInitial<ApiPage<ApiNotificationDto>>(),
     this.notificationDetails = const {},
     this.device = const RequestInitial<ApiDeviceDto>(),
@@ -34,11 +31,9 @@ class CandidateApiState {
   final Map<String, RequestState<ApiCourseProgressDto>> courseProgress;
   final Map<String, RequestState<ApiPage<ApiLectureDto>>> lectures;
   final Map<String, RequestState<ApiLectureDto>> lectureDetails;
-  final Map<String, RequestState<LecturePlaybackAuthorization>> playback;
   final Map<String, RequestState<ApiLectureProgressDto>> progress;
   final Map<String, RequestState<ApiPage<ApiQuizQuestionDto>>> quizzes;
   final Map<String, RequestState<ApiQuizResultDto>> quizResults;
-  final Map<String, RequestState<ApiPage<ApiDiscussionPostDto>>> discussions;
   final RequestState<ApiPage<ApiNotificationDto>> notifications;
   final Map<String, RequestState<ApiNotificationDto>> notificationDetails;
   final RequestState<ApiDeviceDto> device;
@@ -51,11 +46,9 @@ class CandidateApiState {
     Map<String, RequestState<ApiCourseProgressDto>>? courseProgress,
     Map<String, RequestState<ApiPage<ApiLectureDto>>>? lectures,
     Map<String, RequestState<ApiLectureDto>>? lectureDetails,
-    Map<String, RequestState<LecturePlaybackAuthorization>>? playback,
     Map<String, RequestState<ApiLectureProgressDto>>? progress,
     Map<String, RequestState<ApiPage<ApiQuizQuestionDto>>>? quizzes,
     Map<String, RequestState<ApiQuizResultDto>>? quizResults,
-    Map<String, RequestState<ApiPage<ApiDiscussionPostDto>>>? discussions,
     RequestState<ApiPage<ApiNotificationDto>>? notifications,
     Map<String, RequestState<ApiNotificationDto>>? notificationDetails,
     RequestState<ApiDeviceDto>? device,
@@ -68,11 +61,9 @@ class CandidateApiState {
         courseProgress: courseProgress ?? this.courseProgress,
         lectures: lectures ?? this.lectures,
         lectureDetails: lectureDetails ?? this.lectureDetails,
-        playback: playback ?? this.playback,
         progress: progress ?? this.progress,
         quizzes: quizzes ?? this.quizzes,
         quizResults: quizResults ?? this.quizResults,
-        discussions: discussions ?? this.discussions,
         notifications: notifications ?? this.notifications,
         notificationDetails: notificationDetails ?? this.notificationDetails,
         device: device ?? this.device,
@@ -91,14 +82,6 @@ class CandidateApiCubit extends Cubit<CandidateApiState> {
     _generation++;
     _requestSequences.clear();
     emit(const CandidateApiState());
-  }
-
-  void clearPlaybackAuthorization(String courseId, String lectureId) {
-    if (isClosed) return;
-    final playback = Map<String, RequestState<LecturePlaybackAuthorization>>.of(
-      state.playback,
-    )..remove(_lectureKey(courseId, lectureId));
-    emit(state.copyWith(playback: playback));
   }
 
   int _beginRequest(String key) =>
@@ -241,25 +224,6 @@ class CandidateApiCubit extends Cubit<CandidateApiState> {
     }));
   }
 
-  Future<void> authorizePlayback(String courseId, String lectureId,
-      {CancelToken? cancelToken}) async {
-    final generation = _generation;
-    final key = _lectureKey(courseId, lectureId);
-    final requestKey = 'playback:$key';
-    final sequence = _beginRequest(requestKey);
-    emit(state.copyWith(playback: {
-      ...state.playback,
-      key: const RequestLoading(),
-    }));
-    final result = await gateway.authorizePlayback(courseId, lectureId,
-        cancelToken: cancelToken);
-    if (!_isCurrentRequest(requestKey, sequence, generation)) return;
-    emit(state.copyWith(playback: {
-      ...state.playback,
-      key: result.fold(RequestFailure.new, RequestSuccess.new),
-    }));
-  }
-
   Future<void> loadQuiz(String courseId, String lectureId) async {
     final generation = _generation;
     final key = _lectureKey(courseId, lectureId);
@@ -289,42 +253,6 @@ class CandidateApiCubit extends Cubit<CandidateApiState> {
       ...state.quizResults,
       key: result.fold(RequestFailure.new, RequestSuccess.new),
     }));
-  }
-
-  Future<void> loadDiscussion(String courseId, {String? lectureId}) async {
-    final generation = _generation;
-    final key = _discussionKey(courseId, lectureId);
-    emit(state.copyWith(discussions: {
-      ...state.discussions,
-      key: const RequestLoading(),
-    }));
-    final result = lectureId == null
-        ? await gateway.conversation(courseId)
-        : await gateway.lectureAsk(courseId, lectureId);
-    if (isClosed || generation != _generation) return;
-    emit(state.copyWith(discussions: {
-      ...state.discussions,
-      key: result.fold(RequestFailure.new, RequestSuccess.new),
-    }));
-  }
-
-  Future<void> postDiscussion(String courseId, String body,
-      {String? lectureId, String? parentId}) async {
-    final generation = _generation;
-    final key = _discussionKey(courseId, lectureId);
-    final result = lectureId == null
-        ? await gateway.postConversation(courseId, body, parentId: parentId)
-        : await gateway.postAsk(courseId, lectureId, body, parentId: parentId);
-    if (isClosed || generation != _generation) return;
-    final failure = result.getLeft().toNullable();
-    if (failure != null) {
-      emit(state.copyWith(discussions: {
-        ...state.discussions,
-        key: RequestFailure<ApiPage<ApiDiscussionPostDto>>(failure),
-      }));
-      return;
-    }
-    await loadDiscussion(courseId, lectureId: lectureId);
   }
 
   Future<void> loadNotifications({int page = 1}) async {
@@ -413,13 +341,8 @@ class CandidateApiCubit extends Cubit<CandidateApiState> {
   static String lectureKey(String courseId, String lectureId) =>
       _lectureKey(courseId, lectureId);
 
-  static String discussionKey(String courseId, String? lectureId) =>
-      _discussionKey(courseId, lectureId);
-
   static String _lectureKey(String courseId, String lectureId) =>
       '$courseId/$lectureId';
-  static String _discussionKey(String courseId, String? lectureId) =>
-      '$courseId/${lectureId ?? 'conversation'}';
 
   Future<Either<Failure, ApiPage<T>>> _loadAllPages<T>(
       FutureEither<ApiPage<T>> Function(int page) load) async {

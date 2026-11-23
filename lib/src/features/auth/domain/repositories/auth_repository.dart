@@ -1,4 +1,5 @@
 import 'package:cources/src/utils/utils.dart';
+import 'package:cources/src/features/auth/domain/entities/auth_session.dart';
 import 'package:cources/src/features/auth/domain/entities/user.dart';
 
 abstract class AuthRepository {
@@ -6,7 +7,12 @@ abstract class AuthRepository {
   Stream<AppUser?> get onAuthStateChanged;
 
   /// Sign in with email and password.
-  FutureEither<AppUser> login({
+  ///
+  /// Returns the session, not just the user: the caller must know whether the
+  /// initial password still has to be replaced. A suspended or other-device
+  /// account fails with `AccountSuspendedFailure` / `DeviceResetRequiredFailure`
+  /// and no token is kept.
+  FutureEither<AuthSession> login({
     required String email,
     required String password,
   });
@@ -38,8 +44,20 @@ abstract class AuthRepository {
     required String password,
   });
 
-  /// Change the password for the authenticated user.
-  FutureEither<void> changePassword({
+  /// Replace the admin-issued password on first login.
+  ///
+  /// Forced: until it succeeds, `GET /v1/me` keeps reporting the account as
+  /// newly registered and every gate sends the candidate back here.
+  FutureEither<void> changeInitialPassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  /// Change the password of the authenticated user, at their own initiative.
+  ///
+  /// Reached from account settings, not from a gate. Returns the refreshed
+  /// user so the caller can show the new `password_changed_at`.
+  FutureEither<AppUser> changePassword({
     required String currentPassword,
     required String newPassword,
   });

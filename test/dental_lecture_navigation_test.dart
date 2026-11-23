@@ -4,7 +4,6 @@ import 'package:cources/src/features/dental/presentation/screens/lecture_screens
 import 'package:cources/src/features/dental/presentation/screens/level_screens.dart';
 import 'package:cources/src/features/dental/presentation/screens/dental_community_screen.dart';
 import 'package:cources/src/features/home/presentation/screens/notifications_screen.dart';
-import 'package:cources/src/features/dental/presentation/screens/dental_quiz_screen.dart';
 import 'package:cources/src/routing/app_router.dart';
 import 'package:cources/src/routing/app_routes.dart';
 import 'package:cources/src/shared/wrappers/state_wrapper.dart';
@@ -36,7 +35,7 @@ void main() {
       saveLocale: false,
       child: StateWrapper(authRepository: auth, child: const App()),
     ));
-    await tester.pumpAndSettle();
+    await settleLocalization(tester);
     final candidate = tester.element(find.byType(App)).read<CandidateCubit>();
     candidate.setDemoScenario(VerificationStatus.approved, level: 1);
     candidate.activateDemoCourse('foundations');
@@ -87,29 +86,5 @@ void main() {
     appRouter.goNamed('notifications');
     await tester.pumpAndSettle();
     expect(find.text('Approved'), findsNothing);
-    appRouter.goNamed('dentalQuiz',
-        pathParameters: {'module': 'foundations', 'lecture': 'anatomy'});
-    await tester.pumpAndSettle();
-    expect(find.byType(DentalQuizScreen), findsOneWidget);
-    await tester.tap(find.text('Start quiz'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('quiz-question-1')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('quiz-question-2')));
-    await tester.pumpAndSettle();
-    expect(find.text('2 / 2'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('quiz-question-1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Lingual'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cementum'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Submit'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Submit').last);
-    await tester.pumpAndSettle();
-    expect(find.byType(DentalQuizResultScreen), findsOneWidget);
-    expect(candidate.state.quizAttempts['anatomy']!.last, 2);
   });
 }

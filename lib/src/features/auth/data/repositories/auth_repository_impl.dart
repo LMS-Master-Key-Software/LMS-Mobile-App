@@ -1,15 +1,17 @@
 import 'package:cources/src/imports/core_imports.dart';
 import 'package:cources/src/imports/packages_imports.dart';
 
+import 'package:cources/src/features/auth/domain/entities/auth_session.dart';
 import 'package:cources/src/features/auth/domain/entities/user.dart';
 import 'package:cources/src/features/auth/domain/repositories/auth_repository.dart';
 import 'package:cources/src/features/auth/data/datasources/auth_remote_data_source.dart';
-import 'package:cources/src/features/auth/data/datasources/firebase_auth_data_source.dart';
+import 'package:cources/src/features/auth/data/datasources/laravel_auth_data_source.dart';
 import 'package:cources/src/features/auth/data/models/user_model.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
+  /// Sign-in is Laravel only; Firebase Auth is no longer part of the app.
   AuthRepositoryImpl({AuthRemoteDataSource? remoteDataSource})
-      : _remoteDataSource = remoteDataSource ?? FirebaseAuthDataSource();
+      : _remoteDataSource = remoteDataSource ?? LaravelAuthDataSource();
 
   final AuthRemoteDataSource _remoteDataSource;
 
@@ -67,7 +69,7 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  FutureEither<AppUser> login({
+  FutureEither<AuthSession> login({
     required String email,
     required String password,
   }) async {
@@ -79,8 +81,24 @@ class AuthRepositoryImpl implements AuthRepository {
       if (user == null) {
         return left(const ServerFailure('Login failed: User record not found'));
       }
-      return right(user);
+      return right(AuthSession(
+        user: user,
+        // The datasource normalises this flag onto the user record so the
+        // domain never has to parse a transport envelope.
+        requiresPasswordChange: _flag(userData, 'password_change_required'),
+      ));
     });
+  }
+
+  static bool _flag(Map<String, dynamic>? data, String key) {
+    final value = data?[key];
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final text = value.trim().toLowerCase();
+      return text == 'true' || text == '1';
+    }
+    return false;
   }
 
   @override
@@ -174,14 +192,34 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  FutureEither<void> changePassword({
+  FutureEither<void> changeInitialPassword({
     required String currentPassword,
     required String newPassword,
   }) {
-    return _remoteDataSource.changePassword(
+    return _remoteDataSource.changeInitialPassword(
       currentPassword: currentPassword,
       newPassword: newPassword,
     );
+  }
+
+  @override
+  FutureEither<AppUser> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final result = await _remoteDataSource.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+    return result.flatMap((userData) {
+      final user = _userOrNull(userData);
+      if (user == null) {
+        return left(const ServerFailure(
+          'Password changed but no user record was returned',
+        ));
+      }
+      return right(user);
+    });
   }
 
   @override

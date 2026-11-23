@@ -8,4 +8,5 @@ export 'app_bottom_sheet.dart';
 export 'app_banner.dart';
 export 'app_snack_bar.dart';
 export 'app_refresh_indicator.dart';
+export 'api_failure_view.dart';
 export '../../../toast/imports.dart';

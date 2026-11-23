@@ -11,10 +11,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
 class _FakeRepository implements AssessmentRepository {
-  _FakeRepository({this.saveFailure, this.assessmentOverride});
+  _FakeRepository({this.saveFailure, this.assessmentOverride, this.attemptOverride});
 
   final Failure? saveFailure;
   final CandidateAssessment? assessmentOverride;
+
+  /// What `GET /v1/attempts/{attempt}` answers, when it should differ from
+  /// the attempt `POST .../attempts` handed back.
+  final AssessmentAttempt? attemptOverride;
+
+  int attemptReads = 0;
   int saveCalls = 0;
   int startCalls = 0;
   int submitCalls = 0;
@@ -67,8 +73,10 @@ class _FakeRepository implements AssessmentRepository {
   }
 
   @override
-  FutureEither<AssessmentAttempt> attempt(String attemptId) async =>
-      right(attemptFixture);
+  FutureEither<AssessmentAttempt> attempt(String attemptId) async {
+    attemptReads++;
+    return right(attemptOverride ?? attemptFixture);
+  }
 
   @override
   FutureEitherVoid saveAnswer({
@@ -109,6 +117,7 @@ AssessmentRunCubit _cubit(
       assessmentId: '9',
       getAssessment: GetAssessment(repository),
       startAttempt: StartAssessmentAttempt(repository),
+      getAttempt: GetAssessmentAttempt(repository),
       saveAnswer: SaveAssessmentAnswer(repository),
       submitAttempt: SubmitAssessmentAttempt(repository),
       now: clock ?? () => DateTime.utc(2026, 11, 9, 10, 5),
@@ -227,6 +236,51 @@ void main() {
     final submitted = await cubit.checkExpiry();
     expect(submitted, isTrue);
     expect(repository.submitCalls, 1);
+    expect(cubit.state.submittedAttemptId, '55');
+    await cubit.close();
+  });
+
+  test('expiry is decided by the server, not the local clock', () async {
+    var now = DateTime.utc(2026, 11, 9, 10, 5);
+    final repository = _FakeRepository();
+    final cubit = _cubit(repository, clock: () => now);
+    await cubit.load();
+    await cubit.start();
+    expect(repository.attemptReads, 0);
+
+    now = DateTime.utc(2026, 11, 9, 10, 46);
+    await cubit.checkExpiry();
+
+    // Returning to the foreground re-reads GET /v1/attempts/{attempt} before
+    // acting: the countdown is only a UX aid.
+    expect(repository.attemptReads, 1);
+    await cubit.close();
+  });
+
+  test('an attempt the server already closed is not submitted again',
+      () async {
+    var now = DateTime.utc(2026, 11, 9, 10, 5);
+    final repository = _FakeRepository(
+      attemptOverride: AssessmentAttempt(
+        id: '55',
+        assessmentId: '9',
+        status: AssessmentAttemptStatus.submitted,
+        startedAt: DateTime.utc(2026, 11, 9, 10),
+        expiresAt: DateTime.utc(2026, 11, 9, 10, 45),
+        questions: _FakeRepository.attemptFixture.questions,
+      ),
+    );
+    final cubit = _cubit(repository, clock: () => now);
+    await cubit.load();
+    await cubit.start();
+
+    // The window closed while the app was backgrounded and the server
+    // submitted the attempt itself.
+    now = DateTime.utc(2026, 11, 9, 10, 46);
+    final submitted = await cubit.checkExpiry();
+
+    expect(submitted, isFalse);
+    expect(repository.submitCalls, 0);
     expect(cubit.state.submittedAttemptId, '55');
     await cubit.close();
   });

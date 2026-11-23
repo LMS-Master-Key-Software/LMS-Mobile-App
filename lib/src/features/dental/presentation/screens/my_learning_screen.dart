@@ -6,16 +6,56 @@ import '../../../learning/presentation/widgets/medical_ui.dart';
 import '../bloc/my_learning_cubit.dart';
 import 'academy_shared.dart';
 
-/// `GET /v1/candidate/learning` — the whole tree in one call, with the lock
-/// state decided by the server.
-class AcademyLearningScreen extends StatefulWidget {
+/// `GET /v1/my-levels` — the whole tree in one call, with the lock state
+/// decided by the server.
+///
+/// This is the **only** learning surface in the app. The older
+/// `/v1/candidate/courses` tiles and the local `DentalCatalog` are no longer
+/// read by any navigation tab.
+class AcademyLearningScreen extends StatelessWidget {
   const AcademyLearningScreen({super.key});
 
   @override
-  State<AcademyLearningScreen> createState() => _AcademyLearningScreenState();
+  Widget build(BuildContext context) {
+    final cubit = context.watch<MyLearningCubit>();
+    return MedicalScreen(
+      title: programTitleOf(cubit.state) ?? 'dental.myLearning'.tr(),
+      onRefresh: cubit.load,
+      children: const [AcademyLearningView()],
+    );
+  }
 }
 
-class _AcademyLearningScreenState extends State<AcademyLearningScreen> {
+/// The program name for the screen header, from the first level returned by
+/// `GET /v1/my-levels` (`data[0].program.title`).
+///
+/// `null` whenever the server has not supplied a usable one — still loading,
+/// an empty list, no embedded program, or a blank title — and the caller then
+/// falls back to the static heading.
+String? programTitleOf(RequestState<List<LevelDto>> state) {
+  if (state is! RequestSuccess<List<LevelDto>>) return null;
+  final title = state.data.firstOrNull?.program?.title.trim();
+  return title == null || title.isEmpty ? null : title;
+}
+
+/// The level list without a Scaffold, so it can be embedded in the home tab
+/// as well as pushed as its own route.
+///
+/// Loads `GET /v1/my-levels` on mount. Tapping a level opens
+/// [LevelDetailsScreen], which issues the idempotent
+/// `POST /v1/levels/{level}/start`.
+class AcademyLearningView extends StatefulWidget {
+  const AcademyLearningView({super.key, this.showHeading = false});
+
+  /// Renders a heading above the list. The route screen already has an app
+  /// bar title, so only the embedded tab asks for one.
+  final bool showHeading;
+
+  @override
+  State<AcademyLearningView> createState() => _AcademyLearningViewState();
+}
+
+class _AcademyLearningViewState extends State<AcademyLearningView> {
   @override
   void initState() {
     super.initState();
@@ -27,10 +67,15 @@ class _AcademyLearningScreenState extends State<AcademyLearningScreen> {
   @override
   Widget build(BuildContext context) {
     final cubit = context.watch<MyLearningCubit>();
-    return MedicalScreen(
-      title: 'dental.myLearning'.tr(),
-      onRefresh: cubit.load,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.showHeading) ...[
+          MedicalHeading(
+            programTitleOf(cubit.state) ?? 'dental.myLearning'.tr(),
+          ),
+          SizedBox(height: AppSpacing.sm),
+        ],
         const MockModeBanner(),
         academyState<List<LevelDto>>(
           cubit.state,
@@ -39,7 +84,7 @@ class _AcademyLearningScreenState extends State<AcademyLearningScreen> {
               ? MedicalEmpty(
                   icon: Icons.school_outlined,
                   title: 'dental.myLearning'.tr(),
-                  message: 'mvp.unavailable'.tr(),
+                  message: 'dental.notAssigned'.tr(),
                   action: AppButton(
                       label: 'status.retry'.tr(), onPressed: cubit.load),
                 )
@@ -68,9 +113,13 @@ class _LevelCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: MedicalHeading(level.title)),
-                if (level.locked) LockChip(reason: level.lockReason),
+                // The lock reason is free text from the server, so it must be
+                // allowed to shrink rather than overflow the row.
+                if (level.locked)
+                  Flexible(child: LockChip(reason: level.lockReason)),
               ],
             ),
             if (level.description != null) ...[
@@ -78,16 +127,19 @@ class _LevelCard extends StatelessWidget {
               Text(level.description!, style: context.textTheme.bodySmall),
             ],
             SizedBox(height: AppSpacing.sm),
-            AppProgressBar(
-              value: level.totalModules == 0
-                  ? 0
-                  : level.completedModules / level.totalModules,
-            ),
-            SizedBox(height: AppSpacing.xs),
-            Text(
-              '${level.completedModules}/${level.totalModules} · '
-              '${'dental.modules'.tr()}',
-              style: context.textTheme.bodySmall,
+            // No local "X of Y" level counter: the API does not return the
+            // completion requirement list, so any number here would be
+            // invented. Level status comes from
+            // `GET /v1/levels/{level}/progress` on the level screen.
+            AppButton(
+              key: Key('open-level-${level.id}'),
+              label: 'level.open'.tr(),
+              variant: ButtonVariant.outline,
+              isFullWidth: true,
+              onPressed: () => context.pushNamed(
+                'levelDetails',
+                pathParameters: {'level': level.id},
+              ),
             ),
             if (!level.locked) ...[
               SizedBox(height: AppSpacing.sm),
@@ -109,6 +161,9 @@ class _LevelCard extends StatelessWidget {
                           pathParameters: {
                             'assessment': level.finalExamAssessmentId!,
                           },
+                          // The level is known here; the assessment payload
+                          // does not carry it yet.
+                          queryParameters: {'level': level.id},
                         ),
                 ),
             ],
@@ -143,26 +198,23 @@ class _ModuleTile extends StatelessWidget {
               ],
             ),
             SizedBox(height: AppSpacing.xs),
+            // `lectures_count` is the only lecture number the level tree
+            // returns. The old `completed/total` pair read two fields the API
+            // never sends, so it always rendered "0/0".
             Text(
-              '${module.completedLectures}/${module.totalLectures} · '
-              '${'dental.lectures'.tr()}',
+              '${module.lecturesCount} · ${'dental.lectures'.tr()}',
               style: context.textTheme.bodySmall,
             ),
             if (!module.locked) ...[
               SizedBox(height: AppSpacing.sm),
               for (final lecture in module.lectures)
-                _LectureRow(module: module, lecture: lecture),
+                _LectureRow(level: level, module: module, lecture: lecture),
               SizedBox(height: AppSpacing.xs),
+              // Discussions is reached from the bottom navigation tab, not
+              // from inside a module card.
               Wrap(
                 spacing: AppSpacing.sm,
                 children: [
-                  AppTextButton(
-                    label: 'dental.discussions'.tr(),
-                    onPressed: () => context.pushNamed(
-                      'moduleDiscussions',
-                      pathParameters: {'module': module.id},
-                    ),
-                  ),
                   if (module.hasExam &&
                       (module.examAssessmentId != null ||
                           DeliveredFeatures.undeliveredVisible))
@@ -178,6 +230,7 @@ class _ModuleTile extends StatelessWidget {
                               pathParameters: {
                                 'assessment': module.examAssessmentId!,
                               },
+                              queryParameters: {'level': level.id},
                             ),
                     ),
                 ],
@@ -191,8 +244,13 @@ class _ModuleTile extends StatelessWidget {
 }
 
 class _LectureRow extends StatelessWidget {
-  const _LectureRow({required this.module, required this.lecture});
+  const _LectureRow({
+    required this.level,
+    required this.module,
+    required this.lecture,
+  });
 
+  final LevelDto level;
   final ModuleDto module;
   final LectureSummaryDto lecture;
 
@@ -214,10 +272,14 @@ class _LectureRow extends StatelessWidget {
       ),
       onTap: locked
           ? null
-          : () => context.pushNamed('dentalLecture', pathParameters: {
-                'module': module.id,
-                'lecture': lecture.id,
-              }),
+          : () => context.pushNamed(
+                'dentalLecture',
+                pathParameters: {
+                  'module': module.id,
+                  'lecture': lecture.id,
+                },
+                queryParameters: {'level': level.id},
+              ),
     );
   }
 }

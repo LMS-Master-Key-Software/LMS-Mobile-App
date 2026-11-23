@@ -18,7 +18,11 @@
     "later": "المتابعة الآن",
     "not_found": "الصفحة غير موجودة",
     "not_found_body": "هذا الرابط غير متاح أو تغيّر موضعه.",
-    "go_home": "الذهاب إلى الرئيسية"
+    "go_home": "الذهاب إلى الرئيسية",
+    "account_suspended": "الحساب موقوف",
+    "account_suspended_body": "تم إيقاف حسابك. تواصل مع الدعم لمعرفة السبب والخطوة التالية.",
+    "device_limit": "تم الوصول لحد الأجهزة",
+    "device_limit_body": "هذا الحساب مفعّل بالفعل على جهاز آخر. تواصل مع الدعم لنقله إلى هذا الجهاز."
   },
   "account": {
     "about": "حول Master key academy",
@@ -35,12 +39,6 @@
     "notification_discussions": "الردود في المناقشات",
     "notification_announcements": "الإعلانات",
     "no_notifications": "لا توجد إشعارات توافق تفضيلاتك الحالية.",
-    "delete": "حذف الحساب",
-    "delete_body": "يجب إتمام حذف الحساب بصورة آمنة عبر فريق الخدمة.",
-    "delete_backend": "الحذف عبر الإنترنت غير متاح في هذا الإصدار. تجهيز الطلب لا يحذف حسابك أو بياناتك.",
-    "delete_ack": "أفهم أن هذا الإجراء لا يحذف حسابي.",
-    "prepare_request": "تجهيز طلب الحذف",
-    "delete_prepared": "تم تجهيز الطلب على هذا الجهاز. تواصل مع الدعم لتقديم الطلب والتحقق منه.",
     "delete_request_text": "أرغب في طلب حذف حسابي في Master key academy. يرجى توضيح خطوات التحقق من الهوية والاحتفاظ بالبيانات.",
     "device_reset_request_text": "أحتاج إلى مساعدة بشأن جهازي المسجّل. يرجى مراجعة حسابي وتوضيح إجراءات إعادة ضبط الجهاز عبر الإدارة."
   },
@@ -182,7 +180,9 @@
     "error_unauthorized": "غير مصرّح لك. سجّل الدخول مجددًا.",
     "error_forbidden": "ليس لديك إذن للقيام بذلك.",
     "error_validation": "تحقق من البيانات وحاول مجددًا.",
-    "error_generic": "حدث خطأ ما. حاول مجددًا."
+    "error_generic": "حدث خطأ ما. حاول مجددًا.",
+    "password_must_differ": "اختر كلمة مرور مختلفة عن الحالية.",
+    "update_password_notice": "ستبقى مسجّلاً للدخول على هذا الجهاز. الأجهزة الأخرى ستحتاج كلمة المرور الجديدة."
   },
   "medical": {
     "home": "الرئيسية",
@@ -635,7 +635,6 @@
     "resumeAt": "المتابعة من الدقيقة",
     "uploading": "جارٍ محاكاة الرفع…",
     "submitDemoDocument": "إرسال الوثيقة التجريبية",
-    "verificationStatus": "حالة التحقق",
     "notRegistered": "غير مسجل",
     "registerHint": "ابدأ تجربة المرشح لاستكشاف الخطوات المطلوبة.",
     "profileIncomplete": "الملف غير مكتمل",
@@ -682,17 +681,15 @@
     "levelPendingHint": "يخصص المسؤول المستوى الأول أو الثاني بعد المراجعة.",
     "assignedLevelHint": "يحدد مستواك المعتمد مكتبة المحاضرات المتاحة لك.",
     "openLibrary": "فتح مكتبة المستوى",
-    "levelAccessNotice": "تُحاكى صلاحية المستوى محليًا؛ يجب فرضها فعليًا عبر الخادم.",
     "libraryIntro": "استعرض الدورات والمحاضرات في مستواك المخصص.",
     "course": "الدورة",
     "lectures": "المحاضرات",
     "notWatched": "لم تُشاهد",
-    "courseConversation": "محادثة الدورة",
     "lecture": "محاضرة",
     "openPlayer": "فتح مشغل الفيديو",
     "lectureQuiz": "اختبار المحاضرة",
     "lectureAsk": "أسئلة المحاضرة",
-    "resources": "الموارد",
+    "resources": "الملفات",
     "noLectureResources": "لا توجد موارد قابلة للتنزيل في هذه التجربة.",
     "player": "مشغل المحاضرة",
     "fullscreen": "ملء الشاشة",
@@ -752,8 +749,6 @@
     "reportSavedLocally": "حُفظ البلاغ على هذا الجهاز فقط ولم يُرسل.",
     "yourMessage": "رسالتك",
     "saveLocalQuestion": "حفظ السؤال محليًا",
-    "noMessages": "لا توجد رسائل بعد",
-    "conversationEmptyHint": "ابدأ نقاشًا عامًا للدورة.",
     "reply": "رد",
     "replying": "الرد على رسالة",
     "saveLocalMessage": "حفظ الرسالة محليًا",
@@ -769,7 +764,6 @@
     "read": "مقروء",
     "unread": "غير مقروء",
     "newLecture": "تحديث محاضرة",
-    "notificationVerificationBody": "افتح حالة التحقق الحالية. هذا إشعار تجريبي محلي.",
     "notificationLectureBody": "تحقق من مستواك المخصص للمحاضرات المتاحة. هذا إشعار تجريبي محلي.",
     "verificationCodeDemo": "معاينة رمز التحقق",
     "emailVerification": "تجربة التحقق من البريد",
@@ -784,13 +778,6 @@
     "documentSelectionNotice": "يبقى اسم الملف المختار محليًا. الإرسال يحاكي الرفع والمراجعة فقط.",
     "fileSelectionError": "تعذر اختيار ملف. حاول مجددًا أو استخدم نموذجًا تجريبيًا.",
     "sampleDiscussion": "نقاش نموذجي · تجريبي",
-    "protectedContent": "المحتوى المحمي",
-    "levelProtection": "صلاحية المستوى المخصص",
-    "levelProtectionBody": "تقتصر المحاضرات على المستوى المعتمد في هذه التجربة المحلية. يجب على الخادم فرض الصلاحية فعليًا.",
-    "recordingNotice": "سياسة تسجيل الشاشة",
-    "recordingNoticeBody": "قد يقيّد تشغيل النسخة الفعلية التسجيل. هذه التجربة لا تكتشف أو تمنع التسجيل أو لقطات الشاشة.",
-    "deviceProtection": "الوصول من جهاز واحد",
-    "protectionDemoNotice": "البث المشفر والروابط الموقعة والعلامة المائية وDRM غير مفعلة في هذه التجربة.",
     "serverDiscussionNotice": "تُحمّل المشاركات من واجهة المرشحين وقد تخضع للمراجعة.",
     "moderationRejected": "لم تتم الموافقة",
     "serverQuizNotice": "يُقدّم الخادم هذا التقييم ويحتسب نتيجته.",
@@ -887,7 +874,18 @@
     "education": "المؤهل العلمي",
     "registeredDevice": "الجهاز المسجّل",
     "deviceBoundAt": "تاريخ الربط",
-    "deviceResetStatus": "حالة طلب إعادة الضبط"
+    "deviceResetStatus": "حالة طلب إعادة الضبط",
+    "quizForLecture": "اختبار: {}",
+    "instructorReply": "محاضر",
+    "noAnnouncements": "لا توجد إعلانات بعد",
+    "announcementsEmptyHint": "ستظهر إعلانات الأكاديمية هنا.",
+    "announcementsReadOnly": "منشور من الأكاديمية.",
+    "awaitingReply": "في انتظار رد المحاضر",
+    "yourQuestion": "سؤالك",
+    "askEmptyHintReadOnly": "تظهر هنا أسئلة الدارسين وردود المحاضرين.",
+    "questionsHeading": "الأسئلة والردود",
+    "questionSubmitted": "تم إرسال سؤالك",
+    "resourceUnavailable": "تعذّر فتح الملف. حاول مرة أخرى."
   },
   "notifications": {
     "all": "الكل",
@@ -897,7 +895,18 @@
   "profile": {
     "address": "العنوان (اختياري)",
     "country": "الدولة (اختياري)",
-    "city": "المدينة (اختياري)"
+    "city": "المدينة (اختياري)",
+    "locationLabel": "العنوان",
+    "noLocation": "لا يوجد عنوان محفوظ. أضفه من تعديل الملف الشخصي.",
+    "locationOnlyNotice": "العنوان والمدينة والدولة هي البيانات الوحيدة التي يمكنك تغييرها هنا. الاسم والبريد الإلكتروني ورقم الهاتف تديرها الأكاديمية.",
+    "identityReadOnly": "تديرها الأكاديمية",
+    "statusActive": "نشط",
+    "statusPending": "قيد المراجعة",
+    "statusSuspended": "موقوف",
+    "statusOtherDevice": "نشط على جهاز آخر",
+    "statusUnknown": "الحالة غير متاحة",
+    "passwordNeverChanged": "ما زلت تستخدم كلمة المرور الصادرة من الأكاديمية.",
+    "passwordChangedAt": "آخر تغيير {}"
   },
   "preferences": {
     "title": "التفضيلات",
@@ -956,6 +965,30 @@
     "notFound": "التقييم غير موجود.",
     "offline": "تعذر الاتصال بالخادم. راجع اتصالك وحاول مجددًا.",
     "conflict": "تغيّرت حالة المحاولة. أعد تحميل الصفحة.",
-    "tooManyAttempts": "وصلت إلى حد المحاولات. حاول لاحقًا."
+    "tooManyAttempts": "وصلت إلى حد المحاولات. حاول لاحقًا.",
+    "notAvailable": "الاختبار غير متاح",
+    "notAvailableBody": "لا يوجد اختبار منشور لهذا الإصدار حتى الآن."
+  },
+  "level": {
+    "open": "افتح المستوى",
+    "notStarted": "لم تبدأ هذا المستوى بعد.",
+    "statusInProgress": "قيد التقدم",
+    "statusCompleted": "مكتمل",
+    "startedOn": "بدأ في {}",
+    "completedOnValue": "اكتمل في {}",
+    "completedTitle": "اكتمل المستوى",
+    "completedHeadline": "مبروك!",
+    "completedSubtitle": "لقد أكملت هذا المستوى.",
+    "completedOn": "اكتمل في",
+    "completedEmailNotice": "رسالة تأكيد في طريقها إليك.",
+    "backToLearning": "العودة إلى تعلّمي",
+    "notAvailable": "لا يوجد إصدار منشور لهذا المستوى.",
+    "notAvailableBody": "لا يوجد محتوى منشور لهذا المستوى حتى الآن. من فضلك حاول لاحقًا.",
+    "accessDenied": "الوصول إلى المستوى مرفوض",
+    "accessDeniedBody": "حسابك غير مصرح له بفتح هذا المستوى."
+  },
+  "content": {
+    "unavailable": "المحتوى غير متاح",
+    "unavailableBody": "هذا المحتوى ليس ضمن إصدارك الحالي."
   }
 }

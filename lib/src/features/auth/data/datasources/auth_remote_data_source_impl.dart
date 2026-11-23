@@ -55,7 +55,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
 
   @override
-  FutureEither<void> changePassword({
+  FutureEither<void> changeInitialPassword({
     required String currentPassword,
     required String newPassword,
   }) =>
@@ -63,6 +63,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         currentPassword: currentPassword,
         newPassword: newPassword,
       );
+
+  @override
+  FutureEither<Map<String, dynamic>?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final result = await _authService.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+    return result.map((_) => null);
+  }
 
   @override
   FutureEither<Map<String, dynamic>?> updateProfile({required String name}) =>

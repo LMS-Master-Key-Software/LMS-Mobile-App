@@ -3,6 +3,7 @@ import 'package:cources/src/features/learning/presentation/widgets/medical_ui.da
 import '../bloc/candidate_cubit.dart';
 import '../../domain/course_entitlement.dart';
 import '../../domain/dental_catalog.dart';
+import '../screens/level_screens.dart';
 
 class DentalAccessGate extends StatelessWidget {
   const DentalAccessGate(
@@ -72,11 +73,8 @@ class DentalAccessGate extends StatelessWidget {
       MedicalEmpty(
           icon: Icons.lock_outline, title: title.tr(), message: message.tr()),
       AppButton(
-          label: courseId == null
-              ? 'dental.verificationStatus'.tr()
-              : 'dental.myLevel'.tr(),
-          onPressed: () => context
-              .pushNamed(courseId == null ? 'verificationStatus' : 'myLevel')),
+          label: 'dental.myLevel'.tr(),
+          onPressed: () => openLevelLibrary(context)),
       if (courseId != null)
         AppButton(
             label: 'mvp.contact_support'.tr(),

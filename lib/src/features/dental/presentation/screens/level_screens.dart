@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:cources/src/imports/imports.dart';
 import 'package:cources/src/features/learning/presentation/widgets/medical_ui.dart';
 import '../../domain/dental_catalog.dart';
 import '../../domain/course_entitlement.dart';
 import '../bloc/candidate_cubit.dart';
 import '../bloc/candidate_api_cubit.dart';
+import '../bloc/module_details_cubit.dart';
 import '../widgets/dental_access_gate.dart';
+import '../../../../services/api/academy_dto.dart';
 import '../../../../services/api/api_dto.dart';
 import '../../../../services/api/api_runtime.dart';
+import 'academy_shared.dart';
 
 class DentalDashboardScreen extends StatelessWidget {
   const DentalDashboardScreen({super.key});
@@ -29,7 +34,7 @@ class DentalDashboardScreen extends StatelessWidget {
                   ? 'dental.notAssigned'.tr()
                   : '${'dental.level'.tr()} $level',
               leading: const Icon(Icons.layers_outlined),
-              onTap: () => context.pushNamed('myLevel'))),
+              onTap: () => openLevelLibrary(context))),
       if (state.status == VerificationStatus.approved && level != null) ...[
         MedicalHeading('dental.recentLectures'.tr()),
         if (recent.isEmpty)
@@ -144,35 +149,14 @@ class _RecentLectureTile extends StatelessWidget {
   }
 }
 
-class MyLevelScreen extends StatelessWidget {
-  const MyLevelScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<CandidateCubit>().state;
-    return MedicalScreen(title: 'dental.myLevel'.tr(), children: [
-      if (state.status != VerificationStatus.approved || state.level == null)
-        MedicalEmpty(
-            icon: Icons.hourglass_top_outlined,
-            title: 'dental.notAssigned'.tr(),
-            message: 'dental.levelPendingHint'.tr())
-      else ...[
-        MedicalPanel(
-            child: Column(children: [
-          Icon(Icons.school_outlined,
-              size: AppSpacing.xxxl, color: context.colors.primary),
-          SizedBox(height: AppSpacing.md),
-          MedicalHeading('${'dental.level'.tr()} ${state.level}'),
-          Text('dental.assignedLevelHint'.tr()),
-        ])),
-        AppButton(
-            label: 'dental.openLibrary'.tr(),
-            onPressed: () => context.pushNamed('levelLibrary',
-                pathParameters: {'level': '${state.level}'})),
-      ],
-      Text('dental.levelAccessNotice'.tr()),
-      Text('dental.courseActivationNotice'.tr()),
-    ]);
-  }
+/// Opens the level library for the candidate's assigned level.
+///
+/// Replaces the former "My assigned level" screen, which only forwarded here.
+/// When no level is assigned yet, [DentalAccessGate] inside the library shows
+/// the pending-assignment state.
+void openLevelLibrary(BuildContext context) {
+  final level = context.read<CandidateCubit>().state.level ?? 0;
+  context.pushNamed('levelLibrary', pathParameters: {'level': '$level'});
 }
 
 class LevelLibraryScreen extends StatelessWidget {
@@ -333,12 +317,17 @@ String _courseStatusLabel(CandidateState state, DentalModule module) {
 }
 
 class DentalModuleScreen extends StatelessWidget {
-  const DentalModuleScreen({super.key, required this.moduleId});
+  const DentalModuleScreen({super.key, required this.moduleId, this.levelId});
   final String moduleId;
+
+  /// Carried from the level tree so a module exam can reach the completion
+  /// re-check. The module payload does not name its level.
+  final String? levelId;
+
   @override
   Widget build(BuildContext context) {
     if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      return _RemoteDentalModule(moduleId: moduleId);
+      return _RemoteDentalModule(moduleId: moduleId, levelId: levelId);
     }
     final module = DentalCatalog.module(moduleId);
     if (module == null) {
@@ -365,7 +354,7 @@ class DentalModuleScreen extends StatelessWidget {
                         '${'dental.expiresOn'.tr()}: ${_date(entitlement.expiresAt!)}'),
                 ])),
           MedicalHeading('dental.lectures'.tr()),
-          for (final lecture in module.lectures)
+          for (final lecture in module.lectures) ...[
             MedicalPanel(
                 child: AppListTile(
                     title: lecture.title,
@@ -378,23 +367,27 @@ class DentalModuleScreen extends StatelessWidget {
                         'lecture': lecture.id
                       });
                     })),
-          AppButton(
-              label: 'dental.courseConversation'.tr(),
-              variant: ButtonVariant.outline,
-              onPressed: () => context.pushNamed('dentalConversation',
-                  pathParameters: {'id': module.id})),
+          ],
         ]));
   }
 }
 
 class _RemoteDentalModule extends StatefulWidget {
-  const _RemoteDentalModule({required this.moduleId});
+  const _RemoteDentalModule({required this.moduleId, this.levelId});
   final String moduleId;
+  final String? levelId;
 
   @override
   State<_RemoteDentalModule> createState() => _RemoteDentalModuleState();
 }
 
+/// `GET /v1/modules/{module}` — the delivered module endpoint.
+///
+/// One call returns the module and its lectures, with `locked`, `completed`
+/// and the exam link all decided by the server. The old three-call course
+/// flow (`/v1/courses/{id}`, `.../lectures`, `.../progress`) is gone, and so
+/// is the entitlement gate that went with it: entitlements are not a concept
+/// the delivered API has.
 class _RemoteDentalModuleState extends State<_RemoteDentalModule> {
   @override
   void initState() {
@@ -404,117 +397,138 @@ class _RemoteDentalModuleState extends State<_RemoteDentalModule> {
 
   void _load() {
     if (!mounted) return;
-    final api = context.read<CandidateApiCubit>();
-    api.loadCourse(widget.moduleId);
-    api.loadLectures(widget.moduleId);
-    api.loadCourseProgress(widget.moduleId);
+    unawaited(context.read<ModuleDetailsCubit>().load(widget.moduleId));
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<CandidateApiCubit>().state;
-    final courseState = state.courses[widget.moduleId];
-    final lectureState = state.lectures[widget.moduleId];
-    final progressState = state.courseProgress[widget.moduleId];
-    final candidate = context.watch<CandidateCubit>().state;
-    if (courseState == null ||
-        courseState is RequestInitial ||
-        courseState is RequestLoading ||
-        lectureState == null ||
-        lectureState is RequestInitial ||
-        lectureState is RequestLoading) {
-      return MedicalScreen(title: 'dental.course'.tr(), children: const [
-        Center(child: CircularProgressIndicator()),
-      ]);
-    }
-    if (courseState case RequestFailure(:final failure)) {
+    final state = context.watch<ModuleDetailsCubit>().state;
+
+    // A named access failure owns the whole screen; it is not retryable here.
+    if (state case RequestFailure(:final failure)
+        when isFullScreenFailure(failure)) {
       return MedicalScreen(title: 'dental.course'.tr(), children: [
-        _ApiFailurePanel(failure: failure, retry: _load),
-      ]);
-    }
-    if (lectureState case RequestFailure(:final failure)) {
-      return MedicalScreen(title: 'dental.course'.tr(), children: [
-        _ApiFailurePanel(failure: failure, retry: _load),
-      ]);
-    }
-    final course = (courseState as RequestSuccess<ApiCourseDto>).data;
-    final lectures =
-        (lectureState as RequestSuccess<ApiPage<ApiLectureDto>>).data.items;
-    if (course.entitlementStatus != 'active') {
-      return MedicalScreen(title: course.title, children: [
-        MedicalEmpty(
-          icon: Icons.lock_outline,
-          title: _remoteEntitlementLabel(course.entitlementStatus).tr(),
-          message: course.entitlementStatus == 'expired'
-              ? 'dental.courseExpiredHint'.tr()
-              : 'dental.courseLockedHint'.tr(),
-          action: AppButton(
-              label: 'mvp.contact_support'.tr(),
-              onPressed: () => context.pushNamed('contactSupport')),
-        ),
-      ]);
-    }
-    if (candidate.status != VerificationStatus.approved) {
-      return MedicalScreen(title: course.title, children: [
-        MedicalEmpty(
-            icon: Icons.lock_outline,
-            title: 'status.forbidden'.tr(),
-            message: 'dental.accessRestricted'.tr()),
-      ]);
-    }
-    final chapterIds = <String>[];
-    for (final lecture in lectures) {
-      final chapterId = lecture.chapterId ?? '';
-      if (!chapterIds.contains(chapterId)) chapterIds.add(chapterId);
-    }
-    return MedicalScreen(title: course.title, children: [
-      if (course.description?.isNotEmpty ?? false) Text(course.description!),
-      if (progressState case RequestSuccess(:final data))
-        Text('${data.completedLectures} / ${data.totalLectures} '
-            '${'dental.completed'.tr()}'),
-      if (progressState case RequestFailure(:final failure))
-        _ApiFailurePanel(
+        ApiFailureView(
           failure: failure,
-          retry: () => context
-              .read<CandidateApiCubit>()
-              .loadCourseProgress(widget.moduleId),
+          action: AppButton(
+            label: 'mvp.contact_support'.tr(),
+            variant: ButtonVariant.outline,
+            onPressed: () => context.push(AppRoutes.contactSupport),
+          ),
         ),
-      MedicalHeading('dental.lectures'.tr()),
-      if (lectures.isEmpty)
-        MedicalEmpty(
+      ]);
+    }
+
+    return MedicalScreen(
+      title: switch (state) {
+        RequestSuccess(:final data) => data.title,
+        _ => 'dental.course'.tr(),
+      },
+      onRefresh: () async => _load(),
+      children: [
+        academyState<ModuleDto>(
+          state,
+          onRetry: _load,
+          success: (module) =>
+              _ModuleBody(module: module, levelId: widget.levelId),
+        ),
+      ],
+    );
+  }
+}
+
+class _ModuleBody extends StatelessWidget {
+  const _ModuleBody({required this.module, this.levelId});
+
+  final ModuleDto module;
+  final String? levelId;
+
+  Map<String, String> get _levelQuery =>
+      levelId == null || levelId!.isEmpty ? const {} : {'level': levelId!};
+
+  @override
+  Widget build(BuildContext context) {
+    if (module.locked) {
+      return MedicalPanel(child: LockChip(reason: module.lockReason));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (module.description?.isNotEmpty ?? false)
+          MedicalPanel(child: Text(module.description!)),
+        // Server-owned counters. Absent from the payload they are 0/0, so the
+        // line only shows when the server actually sent them.
+        if (module.totalLectures > 0)
+          Text(
+            '${module.completedLectures} / ${module.totalLectures} '
+            '${'dental.completed'.tr()}',
+            style: context.textTheme.bodySmall,
+          ),
+        MedicalHeading('dental.lectures'.tr()),
+        if (module.lectures.isEmpty)
+          MedicalEmpty(
             icon: Icons.menu_book_outlined,
             title: 'dental.lectures'.tr(),
-            message: 'account.no_notifications'.tr()),
-      for (final chapterId in chapterIds) ...[
-        if (chapterId.isNotEmpty)
-          MedicalHeading(lectures
-                  .firstWhere((lecture) => lecture.chapterId == chapterId)
-                  .chapterTitle ??
-              'dental.lectures'.tr()),
-        for (final lecture
-            in lectures.where((item) => (item.chapterId ?? '') == chapterId))
+            message: 'account.no_notifications'.tr(),
+          ),
+        for (final lecture in module.lectures) ...[
           MedicalPanel(
             child: AppListTile(
               title: lecture.title,
               subtitle: lecture.completed
                   ? 'dental.completed'.tr()
-                  : '${(lecture.durationSeconds / 60).ceil()} ${'mvp.minutes'.tr()}',
-              leading: Icon(lecture.hasVideo == false
-                  ? Icons.videocam_off_outlined
-                  : Icons.play_circle_outline),
-              onTap: () => context.pushNamed('dentalLecture', pathParameters: {
-                'module': widget.moduleId,
-                'lecture': lecture.id,
-              }),
+                  : '${(lecture.durationSeconds / 60).ceil()} '
+                      '${'mvp.minutes'.tr()}',
+              leading: Icon(
+                lecture.locked
+                    ? Icons.lock_outline
+                    : lecture.hasVideo == false
+                        ? Icons.videocam_off_outlined
+                        : Icons.play_circle_outline,
+                color: context.colors.primary,
+              ),
+              onTap: lecture.locked
+                  ? null
+                  : () => context.pushNamed(
+                        'dentalLecture',
+                        pathParameters: {
+                          'module': module.id,
+                          'lecture': lecture.id,
+                        },
+                        queryParameters: _levelQuery,
+                      ),
+            ),
+          ),
+          // The lecture quiz is an assessment like any other: it opens the
+          // delivered attempt flow, never the retired local quiz.
+          if (lecture.hasQuiz && lecture.quizAssessmentId != null)
+            MedicalPanel(
+              child: AppListTile(
+                title:
+                    'dental.quizForLecture'.tr(args: <String>[lecture.title]),
+                leading: const Icon(Icons.quiz_outlined),
+                onTap: () => context.pushNamed(
+                  'candidateAssessment',
+                  pathParameters: {'assessment': lecture.quizAssessmentId!},
+                  queryParameters: _levelQuery,
+                ),
+              ),
+            ),
+        ],
+        if (module.hasExam && module.examAssessmentId != null)
+          AppButton(
+            key: const Key('module-exam'),
+            label: 'dental.moduleExam'.tr(),
+            variant: ButtonVariant.outline,
+            isFullWidth: true,
+            onPressed: () => context.pushNamed(
+              'candidateAssessment',
+              pathParameters: {'assessment': module.examAssessmentId!},
+              queryParameters: _levelQuery,
             ),
           ),
       ],
-      AppButton(
-          label: 'dental.courseConversation'.tr(),
-          variant: ButtonVariant.outline,
-          onPressed: () => context.pushNamed('dentalConversation',
-              pathParameters: {'id': widget.moduleId})),
-    ]);
+    );
   }
 }
 

@@ -34,7 +34,7 @@ void main() {
       saveLocale: false,
       child: StateWrapper(authRepository: auth, child: const App()),
     ));
-    await tester.pumpAndSettle();
+    await settleLocalization(tester);
     appRouter.go(AppRoutes.home);
     await tester.pumpAndSettle();
     final candidate = tester.element(find.byType(App)).read<CandidateCubit>();
@@ -44,21 +44,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DentalModuleScreen), findsOneWidget);
     expect(find.text('Course not activated'), findsOneWidget);
-    for (final route in [
-      'dentalLecture',
-      'dentalPlayer',
-      'dentalQuiz',
-      'dentalAsk'
-    ]) {
+    for (final route in ['dentalLecture', 'dentalPlayer', 'dentalAsk']) {
       appRouter.goNamed(route,
           pathParameters: {'module': 'assessment', 'lecture': 'history'});
       await tester.pumpAndSettle();
       expect(find.text('Course not activated'), findsOneWidget);
     }
-    appRouter
-        .goNamed('dentalConversation', pathParameters: {'id': 'assessment'});
-    await tester.pumpAndSettle();
-    expect(find.text('Course not activated'), findsOneWidget);
     appRouter.goNamed('dentalPlayer',
         pathParameters: {'module': 'foundations', 'lecture': 'anatomy'});
     await tester.pumpAndSettle();

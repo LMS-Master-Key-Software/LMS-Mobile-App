@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_test_helpers.dart';
 
 void main() {
   testWidgets('unknown, status, update and about routes recover',
@@ -33,7 +34,7 @@ void main() {
       saveLocale: false,
       child: const StateWrapper(child: App()),
     ));
-    await tester.pumpAndSettle();
+    await settleLocalization(tester);
 
     appRouter.go('/missing-candidate-page');
     await tester.pumpAndSettle();

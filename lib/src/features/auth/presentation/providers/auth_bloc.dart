@@ -21,13 +21,6 @@ final class AuthFeedbackCleared extends AuthEvent {
   const AuthFeedbackCleared();
 }
 
-final class LoginRequested extends AuthEvent {
-  const LoginRequested({required this.email, required this.password});
-
-  final String email;
-  final String password;
-}
-
 final class ForgotPasswordRequested extends AuthEvent {
   const ForgotPasswordRequested({required this.email});
 
@@ -62,16 +55,6 @@ final class ResetPasswordRequested extends AuthEvent {
   final String email;
   final String token;
   final String password;
-}
-
-final class ChangePasswordRequested extends AuthEvent {
-  const ChangePasswordRequested({
-    required this.currentPassword,
-    required this.newPassword,
-  });
-
-  final String currentPassword;
-  final String newPassword;
 }
 
 final class UpdateProfileRequested extends AuthEvent {
@@ -145,12 +128,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthFeedbackCleared>((event, emit) {
       if (!state.isLoading) emit(const AuthInitial());
     });
-    on<LoginRequested>(_onLoginRequested);
     on<ForgotPasswordRequested>(_onForgotPasswordRequested);
     on<ResendVerificationRequested>(_onResendVerificationRequested);
     on<VerifyEmailRequested>(_onVerifyEmailRequested);
     on<ResetPasswordRequested>(_onResetPasswordRequested);
-    on<ChangePasswordRequested>(_onChangePasswordRequested);
     on<UpdateProfileRequested>(_onUpdateProfileRequested);
   }
 
@@ -160,22 +141,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     if (state.isLoading) return true;
     emit(AuthLoading(operation));
     return false;
-  }
-
-  Future<void> _onLoginRequested(
-    LoginRequested event,
-    Emitter<AuthState> emit,
-  ) async {
-    if (_busy(emit, AuthOperation.login)) return;
-
-    final result =
-        await _repository.login(email: event.email, password: event.password);
-    if (emit.isDone) return;
-
-    result.fold(
-      (failure) => emit(AuthFailure(AuthOperation.login, failure)),
-      (user) => emit(AuthSuccess(AuthOperation.login, user: user)),
-    );
   }
 
   Future<void> _onForgotPasswordRequested(
@@ -270,29 +235,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           AuthOperation.resetPassword,
           email: event.email,
           message: 'auth.password_reset_success'.tr(),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _onChangePasswordRequested(
-    ChangePasswordRequested event,
-    Emitter<AuthState> emit,
-  ) async {
-    if (_busy(emit, AuthOperation.changePassword)) return;
-
-    final result = await _repository.changePassword(
-      currentPassword: event.currentPassword,
-      newPassword: event.newPassword,
-    );
-    if (emit.isDone) return;
-
-    result.fold(
-      (failure) => emit(AuthFailure(AuthOperation.changePassword, failure)),
-      (_) => emit(
-        AuthSuccess(
-          AuthOperation.changePassword,
-          message: 'auth.password_changed'.tr(),
         ),
       ),
     );

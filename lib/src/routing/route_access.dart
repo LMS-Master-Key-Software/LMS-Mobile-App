@@ -28,7 +28,14 @@ abstract final class RouteAccess {
         path == AppRoutes.login ||
         path == AppRoutes.forgotPassword ||
         path == AppRoutes.verifyEmail ||
-        path == AppRoutes.resetPassword;
+        path == AppRoutes.resetPassword ||
+        // Destinations the session listener must not redirect away from.
+        // `/auth-required` is itself where an expired session is sent, and
+        // the two terminal account states are decided by the backend, not by
+        // local session state.
+        path == AppRoutes.authRequired ||
+        path == AppRoutes.accountSuspended ||
+        path == AppRoutes.deviceLimit;
   }
 
   static bool isSafeReturnLocation(String? location) {
@@ -45,6 +52,16 @@ abstract final class RouteAccess {
       queryParameters: {
         'from': location,
         if (sessionExpired) 'session': 'expired',
+      },
+    );
+  }
+
+  static Uri authRequiredUri(String location, {bool sessionExpired = false}) {
+    return Uri(
+      path: AppRoutes.authRequired,
+      queryParameters: {
+        if (isSafeReturnLocation(location)) 'from': location,
+        if (sessionExpired) 'expired': '1',
       },
     );
   }

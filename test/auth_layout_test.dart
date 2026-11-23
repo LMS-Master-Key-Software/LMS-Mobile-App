@@ -1,4 +1,5 @@
 import 'package:cources/src/features/auth/presentation/providers/auth_bloc.dart';
+import 'package:cources/src/features/auth/presentation/providers/login_cubit.dart';
 import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/auth/presentation/screens/login_screen.dart';
 import 'package:cources/src/routing/app_routes.dart';
@@ -32,6 +33,9 @@ class _AuthTestApp extends StatelessWidget {
       providers: [
         BlocProvider<AuthBloc>(
           create: (_) => AuthBloc(repository: authRepository),
+        ),
+        BlocProvider<LoginCubit>(
+          create: (_) => LoginCubit(authRepository),
         ),
         BlocProvider<SessionBloc>(
           create: (_) => SessionBloc(repository: authRepository),

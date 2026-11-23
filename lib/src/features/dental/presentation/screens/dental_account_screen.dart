@@ -42,36 +42,8 @@ class DeviceInfoScreen extends StatelessWidget {
           label: 'dental.contactSupport'.tr(),
           onPressed: () => context.pushNamed('contactSupport',
               queryParameters: {'topic': 'device-reset'})),
-      AppButton(
-          label: 'dental.protectedContent'.tr(),
-          variant: ButtonVariant.outline,
-          onPressed: () => context.pushNamed('contentProtection')),
     ]);
   }
-}
-
-class ContentProtectionScreen extends StatelessWidget {
-  const ContentProtectionScreen({super.key});
-  @override
-  Widget build(BuildContext context) =>
-      MedicalScreen(title: 'dental.protectedContent'.tr(), children: [
-        MedicalPanel(
-            child: AppListTile(
-                title: 'dental.levelProtection'.tr(),
-                subtitle: 'dental.levelProtectionBody'.tr(),
-                leading: const Icon(Icons.lock_outline))),
-        MedicalPanel(
-            child: AppListTile(
-                title: 'dental.recordingNotice'.tr(),
-                subtitle: 'dental.recordingNoticeBody'.tr(),
-                leading: const Icon(Icons.videocam_off_outlined))),
-        MedicalPanel(
-            child: AppListTile(
-                title: 'dental.deviceProtection'.tr(),
-                subtitle: 'dental.oneDeviceBody'.tr(),
-                leading: const Icon(Icons.phonelink_lock_outlined))),
-        Text('dental.protectionDemoNotice'.tr()),
-      ]);
 }
 
 class _RemoteDeviceInfo extends StatefulWidget {

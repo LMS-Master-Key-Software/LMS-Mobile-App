@@ -11,9 +11,22 @@ import '../widgets/assessment_countdown.dart';
 import '../widgets/assessment_error_view.dart';
 
 class AssessmentScreen extends StatefulWidget {
-  const AssessmentScreen({super.key, required this.assessmentId});
+  const AssessmentScreen({
+    super.key,
+    required this.assessmentId,
+    this.levelId,
+  });
 
   final String assessmentId;
+
+  /// The level this assessment belongs to, handed down by the level tree.
+  ///
+  /// `GET /v1/assessments/{assessment}` does not return `level_id` yet, so
+  /// every caller that already knows the level passes it as a query
+  /// parameter. Without it the result screen cannot re-read the pin, and the
+  /// completion screen can never trigger. The payload is still preferred
+  /// once the server starts sending it.
+  final String? levelId;
 
   @override
   State<AssessmentScreen> createState() => _AssessmentScreenState();
@@ -49,11 +62,26 @@ class _AssessmentScreenState extends State<AssessmentScreen>
     final attemptId = state.submittedAttemptId;
     if (attemptId == null || _navigatedToResult) return;
     _navigatedToResult = true;
-    context.pushReplacementNamed('candidateAssessmentResult', pathParameters: {
-      'assessment': widget.assessmentId,
-      'attempt': attemptId,
-    });
+    context.pushReplacementNamed(
+      'candidateAssessmentResult',
+      pathParameters: {
+        'assessment': widget.assessmentId,
+        'attempt': attemptId,
+      },
+      // Carried so the result screen can re-read the level pin after a pass.
+      queryParameters: _levelQuery(_resolveLevelId(state.assessmentData)),
+    );
   }
+
+  /// The server's own answer wins; the route parameter is the fallback.
+  String? _resolveLevelId(CandidateAssessment? data) {
+    final fromPayload = data?.levelId;
+    if (fromPayload != null && fromPayload.isNotEmpty) return fromPayload;
+    return widget.levelId;
+  }
+
+  static Map<String, String> _levelQuery(String? levelId) =>
+      levelId == null || levelId.isEmpty ? const {} : {'level': levelId};
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +145,7 @@ class _AssessmentScreenState extends State<AssessmentScreen>
                   'assessment': widget.assessmentId,
                   'attempt': attemptId,
                 },
+                queryParameters: _levelQuery(_resolveLevelId(data)),
               ),
             ),
         };

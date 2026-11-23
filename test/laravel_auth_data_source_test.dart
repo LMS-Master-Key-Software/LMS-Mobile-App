@@ -137,7 +137,7 @@ void main() {
     final adapter = _Adapter((_) => (200, '{"message":"ok","data":{}}'));
     final source = _source(adapter, store);
 
-    final result = await source.changePassword(
+    final result = await source.changeInitialPassword(
       currentPassword: 'old',
       newPassword: 'new-secret',
     );
@@ -150,6 +150,43 @@ void main() {
       'password': 'new-secret',
       'password_confirmation': 'new-secret',
     });
+  });
+
+  test('a voluntary change uses its own endpoint and adopts the new token',
+      () async {
+    final store = _Store('tok-old');
+    final adapter = _Adapter((_) => (
+          200,
+          '{"message":"Password changed successfully.","data":{'
+              '"token":"tok-new","token_type":"Bearer",'
+              '"password_change_required":false,'
+              '"user":{"id":1,"name":"Example Candidate",'
+              '"email":"candidate@example.com","phone":null,'
+              '"status":"active",'
+              '"password_changed_at":"2026-11-23T10:30:00.000000Z"}}}'
+        ));
+    final source = _source(adapter, store);
+
+    final result = await source.changePassword(
+      currentPassword: 'old',
+      newPassword: 'new-secret',
+    );
+
+    expect(result.isRight(), isTrue);
+    // A different route from the forced first-login one.
+    expect(adapter.requests.single.path, '/v1/auth/change-password');
+    expect(adapter.requests.single.method, 'POST');
+    expect(adapter.requests.single.data, {
+      'current_password': 'old',
+      'password': 'new-secret',
+      'password_confirmation': 'new-secret',
+    });
+    // The server invalidates the old token, so the rotated one must be stored
+    // or the very next request would sign the candidate out.
+    expect(await store.read(), 'tok-new');
+    final user = result.getRight().toNullable();
+    expect(user?['email'], 'candidate@example.com');
+    expect(user?['password_changed_at'], isNotNull);
   });
 
   test('logout clears the local token even when the server rejects it',
@@ -174,7 +211,7 @@ void main() {
 
     final result = await source.forgotPassword(email: 'student@example.com');
 
-    expect(result.getLeft().toNullable(), isA<BackendUnavailableFailure>());
+    expect(result.getLeft().toNullable(), isA<FeatureNotSupportedFailure>());
     expect(adapter.requests, isEmpty);
   });
 }

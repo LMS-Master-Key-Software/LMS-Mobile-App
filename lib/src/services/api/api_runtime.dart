@@ -4,6 +4,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 /// Explicit source selection. Release builds never select local demo data.
 enum ApiRuntimeMode { real, mock }
 
+abstract final class ApiDefaults {
+  static const String baseUrl = 'https://clinic.rcvryclub.tech/api';
+}
+
 class ApiRuntime {
   const ApiRuntime({required this.mode, required this.baseUrl});
 
@@ -22,7 +26,10 @@ class ApiRuntime {
         : requested == 'real' || !debug
             ? ApiRuntimeMode.real
             : ApiRuntimeMode.mock;
-    return ApiRuntime(mode: mode, baseUrl: env['API_BASE_URL']?.trim() ?? '');
+    final rawBaseUrl = env['API_BASE_URL'];
+    final baseUrl =
+        rawBaseUrl == null ? ApiDefaults.baseUrl : rawBaseUrl.trim();
+    return ApiRuntime(mode: mode, baseUrl: baseUrl);
   }
 
   bool get isConfigured {

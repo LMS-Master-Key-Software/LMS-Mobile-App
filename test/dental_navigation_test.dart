@@ -1,7 +1,6 @@
 import 'package:cources/src/app.dart';
 import 'package:cources/src/features/dental/presentation/bloc/candidate_cubit.dart';
 import 'package:cources/src/features/dental/presentation/screens/candidate_screens.dart';
-import 'package:cources/src/features/dental/presentation/screens/level_screens.dart';
 import 'package:cources/src/features/dental/presentation/widgets/dental_access_gate.dart';
 import 'package:cources/src/routing/app_router.dart';
 import 'package:cources/src/routing/app_routes.dart';
@@ -34,7 +33,7 @@ void main() {
       saveLocale: false,
       child: StateWrapper(authRepository: auth, child: const App()),
     ));
-    await tester.pumpAndSettle();
+    await settleLocalization(tester);
     appRouter.go(AppRoutes.candidateWelcome);
     await tester.pumpAndSettle();
     expect(find.byType(CandidateWelcomeScreen), findsOneWidget);
@@ -52,11 +51,16 @@ void main() {
       fallbackLocale: const Locale('en'),
       saveLocale: false,
       child: BlocProvider.value(
-          value: candidate, child: const MaterialApp(home: MyLevelScreen())),
+          value: candidate,
+          child: ScreenUtilInit(
+              designSize: const Size(390, 844),
+              builder: (context, _) => MaterialApp(
+                  theme: buildLightTheme(primaryColorHex: '#12304A'),
+                  home: const DentalAccessGate(
+                      level: 1, child: Text('PROTECTED'))))),
     ));
     await tester.pumpAndSettle();
-    expect(find.byType(MyLevelScreen), findsOneWidget);
-    expect(find.text('No level assigned yet'), findsOneWidget);
+    expect(find.text('PROTECTED'), findsNothing);
     expect(candidate.state.canBrowseLevel(1), false);
     candidate.setDemoScenario(VerificationStatus.approved, level: 1);
     await tester.pumpWidget(EasyLocalization(

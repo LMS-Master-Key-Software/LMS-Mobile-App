@@ -8,7 +8,11 @@ class DioLoggingInterceptor extends Interceptor {
     options.extra['loggingStartedAt'] = DateTime.now();
     AppLogger.network(
       'HTTP request started',
-      context: {'method': options.method, 'path': options.uri.path},
+      // The full URI, not just the path: a 404 is usually the wrong host or a
+      // missing `/api` prefix, and the path alone hides both. Query strings
+      // are redacted by AppLogger. Request bodies are never logged — the
+      // login body carries the password.
+      context: {'method': options.method, 'url': options.uri},
     );
     handler.next(options);
   }
@@ -25,7 +29,7 @@ class DioLoggingInterceptor extends Interceptor {
     final statusCode = response.statusCode ?? 0;
     final context = {
       'method': response.requestOptions.method,
-      'path': response.requestOptions.uri.path,
+      'url': response.requestOptions.uri,
       'statusCode': statusCode,
       if (durationMs != null) 'durationMs': durationMs,
     };
@@ -35,7 +39,8 @@ class DioLoggingInterceptor extends Interceptor {
       AppLogger.error(
         'HTTP response failed',
         category: LogCategory.network,
-        context: context,
+        // The body is the only place the server says *why* it refused.
+        context: {...context, 'body': _body(response.data)},
       );
     }
     handler.next(response);
@@ -52,12 +57,26 @@ class DioLoggingInterceptor extends Interceptor {
       category: LogCategory.network,
       context: {
         'method': err.requestOptions.method,
-        'path': err.requestOptions.uri.path,
+        'url': err.requestOptions.uri,
         'statusCode': err.response?.statusCode,
         'type': err.type.name,
         if (durationMs != null) 'durationMs': durationMs,
+        if (err.response?.data != null) 'body': _body(err.response!.data),
+        // `connectionError` and `badCertificate` carry the real cause here
+        // (TLS refusal, DNS failure); the type alone does not say which.
+        if (err.response == null && err.message != null) 'cause': err.message,
       },
     );
     handler.next(err);
+  }
+
+  /// One readable line of a response body. Truncated so a large HTML error
+  /// page cannot flood the terminal; [AppLogger] redacts secrets in it.
+  static String _body(Object? data, {int limit = 600}) {
+    final text = data.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (text.isEmpty) return '<empty>';
+    return text.length <= limit
+        ? text
+        : '${text.substring(0, limit)}… (${text.length} chars)';
   }
 }

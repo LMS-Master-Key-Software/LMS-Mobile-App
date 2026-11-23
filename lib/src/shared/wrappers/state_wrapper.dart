@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import '../../imports/imports.dart';
 import '../../features/auth/data/datasources/laravel_auth_data_source.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/providers/auth_bloc.dart';
+import '../../features/auth/presentation/providers/change_password_cubit.dart';
+import '../../features/auth/presentation/providers/initial_password_cubit.dart';
+import '../../features/auth/presentation/providers/login_cubit.dart';
 import '../../features/auth/presentation/providers/session_bloc.dart';
 import '../../features/courses/data/repositories/mock_course_repository.dart';
 import '../../features/courses/presentation/bloc/course_bloc.dart';
@@ -18,6 +23,10 @@ import '../../features/settings/presentation/bloc/theme_cubit.dart';
 import '../../features/profile/domain/repositories/account_requests_repository.dart';
 import '../../features/profile/data/repositories/api_account_requests_repository.dart';
 import '../../features/profile/data/repositories/demo_account_requests_repository.dart';
+import '../../features/profile/domain/repositories/profile_repository.dart';
+import '../../features/profile/data/repositories/api_profile_repository.dart';
+import '../../features/profile/data/repositories/mock_profile_repository.dart';
+import '../../features/profile/presentation/bloc/candidate_profile_cubit.dart';
 import '../../features/dental/data/repositories/api_candidate_backend_repository.dart';
 import '../../features/dental/domain/repositories/candidate_backend_repository.dart';
 import '../../services/api/backend_api_client.dart';
@@ -27,6 +36,8 @@ import '../../services/mock/mock_api.dart';
 import '../../features/dental/domain/repositories/academy_repositories.dart';
 import '../../features/dental/data/repositories/api_academy_repositories.dart';
 import '../../features/dental/data/repositories/mock_academy_repositories.dart';
+import '../../features/dental/data/repositories/pending_academy_repositories.dart';
+import '../../features/dental/presentation/bloc/announcements_cubit.dart';
 import '../../features/dental/presentation/bloc/account_setup_cubit.dart';
 import '../../features/dental/presentation/bloc/my_learning_cubit.dart';
 import '../../features/dental/presentation/bloc/lecture_attachments_cubit.dart';
@@ -92,6 +103,11 @@ class StateWrapper extends StatelessWidget {
         // serve `assets/mock_api/*.json`; swapping to Laravel is a config
         // change (API_MODE/API_BASE_URL), not a code change.
         RepositoryProvider<MockApi>(create: (_) => MockApi()),
+        RepositoryProvider<ProfileRepository>(
+          create: (context) => _mock(context)
+              ? MockProfileRepository(context.read<MockApi>())
+              : ApiProfileRepository(context.read<BackendApiClient>()),
+        ),
         RepositoryProvider<AccountRepository>(
           create: (context) => _mock(context)
               ? MockAccountRepository(context.read<MockApi>())
@@ -133,6 +149,15 @@ class StateWrapper extends StatelessWidget {
               ? MockNotificationsRepository(context.read<MockApi>())
               : ApiNotificationsRepository(context.read<BackendApiClient>()),
         ),
+        // Signed off in design, not delivered by the API. Both modes get the
+        // same empty-answer repository: there is nothing to serve yet, and a
+        // fixture would be content no administrator wrote.
+        RepositoryProvider<AnnouncementsRepository>(
+          create: (_) => const PendingAnnouncementsRepository(),
+        ),
+        RepositoryProvider<LectureAskRepository>(
+          create: (_) => const PendingLectureAskRepository(),
+        ),
         RepositoryProvider<DeviceRepository>(
           create: (context) => _mock(context)
               ? MockDeviceRepository(context.read<MockApi>())
@@ -155,6 +180,17 @@ class StateWrapper extends StatelessWidget {
               repository: context.read<AuthRepository>(),
             ),
           ),
+          BlocProvider<LoginCubit>(
+            create: (context) => LoginCubit(context.read<AuthRepository>()),
+          ),
+          BlocProvider<InitialPasswordCubit>(
+            create: (context) =>
+                InitialPasswordCubit(context.read<AuthRepository>()),
+          ),
+          BlocProvider<ChangePasswordCubit>(
+            create: (context) =>
+                ChangePasswordCubit(context.read<AuthRepository>()),
+          ),
           BlocProvider<CourseBloc>(
             create: (_) => CourseBloc(const MockCourseRepository()),
           ),
@@ -163,6 +199,10 @@ class StateWrapper extends StatelessWidget {
                 const MockLearningRepository(), const MockCourseRepository()),
           ),
           BlocProvider<ProfileCubit>(create: (_) => ProfileCubit()),
+          BlocProvider<CandidateProfileCubit>(
+            create: (context) =>
+                CandidateProfileCubit(context.read<ProfileRepository>()),
+          ),
           BlocProvider<AccountRequestsCubit>(
             create: (context) => AccountRequestsCubit(
               repository: context.read<AccountRequestsRepository>(),
@@ -214,6 +254,10 @@ class StateWrapper extends StatelessWidget {
             create: (context) =>
                 NotificationsCubit(context.read<NotificationsRepository>()),
           ),
+          BlocProvider<AnnouncementsCubit>(
+            create: (context) =>
+                AnnouncementsCubit(context.read<AnnouncementsRepository>()),
+          ),
           BlocProvider<DeviceSessionCubit>(
             create: (context) =>
                 DeviceSessionCubit(context.read<DeviceRepository>()),
@@ -228,7 +272,12 @@ class StateWrapper extends StatelessWidget {
               context.read<CandidateApiCubit>().resetForAccountChange();
               context.read<AccountRequestsCubit>().clear();
               if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-                context.read<CandidateCubit>().refreshFromBackend();
+                unawaited(context.read<CandidateProfileCubit>().load());
+                // `refreshFromBackend()` is deliberately not called here:
+                // it reads `/v1/candidate/profile` and
+                // `/v1/candidate/entitlements`, neither of which the API
+                // serves. The failed load used to leave the candidate in
+                // `unregistered`, which locked every tab.
                 context.read<NotificationPreferencesCubit>().refreshRemote();
               }
             } else if (state is SessionUnauthenticated ||
@@ -239,6 +288,7 @@ class StateWrapper extends StatelessWidget {
                   .read<NotificationPreferencesCubit>()
                   .resetForAccountChange();
               context.read<AccountRequestsCubit>().clear();
+              context.read<CandidateProfileCubit>().reset();
             }
           },
           child: child,

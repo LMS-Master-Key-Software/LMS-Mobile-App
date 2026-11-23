@@ -1,0 +1,9 @@
+{
+  "data": {
+    "level_id": "level-1",
+    "status": "completed",
+    "started_at": "2026-11-01T09:15:00Z",
+    "completed_at": "2026-11-12T17:40:00Z",
+    "release_version": 1
+  }
+}

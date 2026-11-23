@@ -72,6 +72,22 @@ DateTime? optionalDateValue(Object? value) {
   return null;
 }
 
+class SaveAttemptAnswerRequest {
+  SaveAttemptAnswerRequest({required List<int> selectedOptionIds})
+      : selectedOptionIds = List<int>.unmodifiable(selectedOptionIds) {
+    if (selectedOptionIds.length != 1) {
+      throw const ValidationFailure('Select exactly one option.');
+    }
+    if (selectedOptionIds.single < 0) {
+      throw const ValidationFailure('The selected option is not valid.');
+    }
+  }
+
+  final List<int> selectedOptionIds;
+
+  Map<String, Object?> toJson() => {'selected_option_ids': selectedOptionIds};
+}
+
 class AssessmentDto {
   const AssessmentDto({
     required this.id,
@@ -89,6 +105,7 @@ class AssessmentDto {
     this.canStart,
     this.unavailableReason,
     this.lastAttemptId,
+    this.levelId,
   });
 
   final String id;
@@ -106,6 +123,10 @@ class AssessmentDto {
   final bool? canStart;
   final String? unavailableReason;
   final String? lastAttemptId;
+
+  /// The owning level, when the server reports it. Drives the post-pass
+  /// completion re-check; never used to decide completion locally.
+  final String? levelId;
 
   factory AssessmentDto.fromJson(Object? body) {
     final json = unwrapAssessment(body, key: 'assessment');
@@ -139,6 +160,7 @@ class AssessmentDto {
           _stringValue(json['unavailable_reason'] ?? json['reason']),
       lastAttemptId: optionalAssessmentId(
           json['last_attempt_id'] ?? json['current_attempt_id']),
+      levelId: optionalAssessmentId(json['level_id'] ?? json['level']),
     );
   }
 
@@ -158,6 +180,7 @@ class AssessmentDto {
         canStart: canStart,
         unavailableReason: unavailableReason,
         lastAttemptId: lastAttemptId,
+        levelId: levelId,
       );
 }
 

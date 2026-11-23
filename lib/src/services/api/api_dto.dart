@@ -1,5 +1,4 @@
 import '../../utils/failure.dart';
-import '../../features/dental/domain/lecture_video.dart';
 
 Map<String, Object?> apiObject(Object? value) {
   if (value is! Map) {
@@ -11,6 +10,20 @@ Map<String, Object?> apiObject(Object? value) {
 Map<String, Object?> apiData(Object? body) {
   final root = apiObject(body);
   return apiObject(root.containsKey('data') ? root['data'] : root);
+}
+
+List<T> apiList<T>(Object? body, T Function(Object?) parseItem) {
+  final Object? raw;
+  if (body is List) {
+    raw = body;
+  } else {
+    final root = apiObject(body);
+    raw = root['data'] ?? root['items'];
+  }
+  if (raw is! List) {
+    throw const ServerFailure('Invalid API response: expected a list.');
+  }
+  return raw.map(parseItem).toList(growable: false);
 }
 
 class ApiPage<T> {
@@ -232,259 +245,6 @@ class ApiLectureDto {
           final int value => '$value',
           _ => null,
         });
-  }
-}
-
-class ApiPlaybackCapabilitiesDto {
-  const ApiPlaybackCapabilitiesDto({
-    this.adaptiveQuality = false,
-    this.manualQualitySelection = false,
-    this.subtitles = false,
-    this.audioTrackSelection = false,
-  });
-
-  final bool adaptiveQuality;
-  final bool manualQualitySelection;
-  final bool subtitles;
-  final bool audioTrackSelection;
-
-  factory ApiPlaybackCapabilitiesDto.fromJson(Object? value) {
-    final json = apiObject(value);
-    bool readFlag(String key) {
-      final flag = json[key];
-      if (flag == null) return false;
-      if (flag is! bool) {
-        throw const ServerFailure('Invalid playback capability response.');
-      }
-      return flag;
-    }
-
-    return ApiPlaybackCapabilitiesDto(
-      adaptiveQuality: readFlag('adaptive_quality'),
-      manualQualitySelection: readFlag('manual_quality_selection'),
-      subtitles: readFlag('subtitles'),
-      audioTrackSelection: readFlag('audio_track_selection'),
-    );
-  }
-}
-
-class ApiPlaybackQualityDto {
-  const ApiPlaybackQualityDto({
-    required this.id,
-    required this.label,
-    this.height,
-    this.bitrateKbps,
-  });
-
-  final String id;
-  final String label;
-  final int? height;
-  final int? bitrateKbps;
-
-  factory ApiPlaybackQualityDto.fromJson(Object? value) {
-    final json = apiObject(value);
-    final id = json['id'];
-    final label = json['label'];
-    final height = json['height'];
-    final bitrate = json['bitrate_kbps'];
-    if (id is! String ||
-        id.isEmpty ||
-        label is! String ||
-        label.isEmpty ||
-        (height != null && (height is! int || height <= 0)) ||
-        (bitrate != null && (bitrate is! int || bitrate <= 0))) {
-      throw const ServerFailure('Invalid playback quality response.');
-    }
-    return ApiPlaybackQualityDto(
-      id: id,
-      label: label,
-      height: height as int?,
-      bitrateKbps: bitrate as int?,
-    );
-  }
-}
-
-class ApiSubtitleTrackDto {
-  const ApiSubtitleTrackDto({
-    required this.id,
-    required this.label,
-    required this.language,
-    required this.url,
-  });
-
-  final String id;
-  final String label;
-  final String language;
-  final Uri url;
-
-  factory ApiSubtitleTrackDto.fromJson(Object? value) {
-    final json = apiObject(value);
-    final id = json['id'];
-    final label = json['label'];
-    final language = json['language'];
-    final url = Uri.tryParse('${json['url'] ?? ''}');
-    if (id is! String ||
-        id.isEmpty ||
-        label is! String ||
-        language is! String ||
-        url == null ||
-        url.scheme != 'https' ||
-        url.host.isEmpty) {
-      throw const ServerFailure('Invalid subtitle track response.');
-    }
-    return ApiSubtitleTrackDto(
-        id: id, label: label, language: language, url: url);
-  }
-}
-
-class ApiCompletionPolicyDto {
-  const ApiCompletionPolicyDto({
-    required this.minimumWatchedRatio,
-    required this.allowSeeking,
-  });
-
-  final double minimumWatchedRatio;
-  final bool allowSeeking;
-
-  factory ApiCompletionPolicyDto.fromJson(Object? value) {
-    final json = apiObject(value);
-    final rawRatio = json['minimum_watched_ratio'];
-    final ratio = rawRatio is num ? rawRatio.toDouble() : double.nan;
-    final allowSeeking = json['allow_seeking'];
-    if (ratio.isNaN || ratio <= 0 || ratio > 1 || allowSeeking is! bool) {
-      throw const ServerFailure('Invalid playback completion policy.');
-    }
-    return ApiCompletionPolicyDto(
-        minimumWatchedRatio: ratio, allowSeeking: allowSeeking);
-  }
-
-  LectureCompletionPolicy toDomain() => LectureCompletionPolicy(
-        minimumWatchedRatio: minimumWatchedRatio,
-        allowSeeking: allowSeeking,
-      );
-}
-
-class ApiPlaybackDto {
-  const ApiPlaybackDto({
-    required this.authorization,
-    this.capabilities = const ApiPlaybackCapabilitiesDto(),
-    this.qualityOptions = const [],
-    this.subtitleTracks = const [],
-    this.completionPolicy,
-  });
-
-  final LecturePlaybackAuthorization authorization;
-  final ApiPlaybackCapabilitiesDto capabilities;
-  final List<ApiPlaybackQualityDto> qualityOptions;
-  final List<ApiSubtitleTrackDto> subtitleTracks;
-  final ApiCompletionPolicyDto? completionPolicy;
-
-  DateTime get expiresAt => authorization.expiresAt;
-  int get resumeSeconds => authorization.resumeSeconds;
-  String? get sessionId => authorization.sessionId;
-
-  @Deprecated('Use authorization.source instead.')
-  Uri get url => switch (authorization.source) {
-        ProtectedHlsVideoSource(:final manifestUri) => manifestUri,
-        _ => throw StateError('This provider does not expose an HLS URL.'),
-      };
-
-  factory ApiPlaybackDto.fromJson(Object? body) {
-    final json = apiObject(body);
-    final expiry = DateTime.tryParse('${json['expires_at'] ?? ''}');
-    final resume = json['resume_seconds'] ?? json['resume_position_seconds'];
-    final sessionId = json['session_id'];
-    final provider = json['provider'];
-    final rawCapabilities = json['capabilities'];
-    final rawQualityOptions = json['quality_options'];
-    final rawSubtitleTracks = json['subtitle_tracks'];
-    final rawCompletionPolicy = json['completion_policy'];
-    if (expiry == null ||
-        resume is! int ||
-        resume < 0 ||
-        (sessionId != null && sessionId is! String) ||
-        (provider != null && provider is! Map && provider is! String) ||
-        (rawCapabilities != null && rawCapabilities is! Map) ||
-        (rawQualityOptions != null && rawQualityOptions is! List) ||
-        (rawSubtitleTracks != null && rawSubtitleTracks is! List) ||
-        (rawCompletionPolicy != null && rawCompletionPolicy is! Map)) {
-      throw const ServerFailure('Invalid playback authorization response.');
-    }
-    final source = switch (provider) {
-      null => _legacyHlsSource(json['url']),
-      final String type => _playbackSource({
-          'type': type,
-          if (type == 'youtube') 'video_id': json['video_id'],
-          if (type == 'protected_hls')
-            'manifest_url': json['playback_url'] ?? json['manifest_url'],
-        }),
-      final Map<Object?, Object?> descriptor =>
-        _playbackSource(apiObject(descriptor)),
-      _ => throw const ServerFailure('Invalid playback provider.'),
-    };
-    final domainPolicy = rawCompletionPolicy == null
-        ? null
-        : ApiCompletionPolicyDto.fromJson(rawCompletionPolicy).toDomain();
-    final authorization = LecturePlaybackAuthorization(
-      source: source,
-      expiresAt: expiry,
-      resumeSeconds: resume,
-      sessionId: sessionId as String?,
-      completionPolicy: domainPolicy,
-    );
-    return ApiPlaybackDto(
-      authorization: authorization,
-      capabilities: rawCapabilities == null
-          ? const ApiPlaybackCapabilitiesDto()
-          : ApiPlaybackCapabilitiesDto.fromJson(rawCapabilities),
-      qualityOptions: rawQualityOptions == null
-          ? const []
-          : (rawQualityOptions as List)
-              .map(ApiPlaybackQualityDto.fromJson)
-              .toList(growable: false),
-      subtitleTracks: rawSubtitleTracks == null
-          ? const []
-          : (rawSubtitleTracks as List)
-              .map(ApiSubtitleTrackDto.fromJson)
-              .toList(growable: false),
-      completionPolicy: rawCompletionPolicy == null
-          ? null
-          : ApiCompletionPolicyDto.fromJson(rawCompletionPolicy),
-    );
-  }
-
-  static VideoPlaybackSource _legacyHlsSource(Object? rawUrl) {
-    final uri = Uri.tryParse(rawUrl is String ? rawUrl : '');
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
-      throw const ServerFailure('Invalid legacy playback authorization.');
-    }
-    return ProtectedHlsVideoSource(uri);
-  }
-
-  static VideoPlaybackSource _playbackSource(Map<String, Object?> provider) {
-    final type = provider['type'];
-    switch (type) {
-      case 'youtube':
-        final videoId = provider['video_id'];
-        if (videoId is! String ||
-            !RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(videoId)) {
-          throw const ServerFailure('Invalid YouTube playback descriptor.');
-        }
-        return YouTubeVideoSource(videoId);
-      case 'protected_hls':
-        final uri = Uri.tryParse(provider['manifest_url'] is String
-            ? provider['manifest_url'] as String
-            : '');
-        if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
-          throw const ServerFailure('Invalid protected HLS descriptor.');
-        }
-        return ProtectedHlsVideoSource(uri);
-      case 'mock':
-        throw const ServerFailure(
-            'Mock playback descriptors are not accepted from the API.');
-      default:
-        throw const ServerFailure('Unknown video playback provider.');
-    }
   }
 }
 

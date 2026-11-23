@@ -106,7 +106,7 @@ Future<GoRouter> _pumpFlow(
       ),
     ),
   ));
-  await tester.pumpAndSettle();
+  await settleLocalization(tester);
   return router;
 }
 

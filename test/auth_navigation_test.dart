@@ -1,4 +1,4 @@
-import 'package:cources/src/features/auth/presentation/providers/auth_bloc.dart';
+import 'package:cources/src/features/auth/presentation/providers/login_cubit.dart';
 import 'package:cources/src/features/auth/presentation/screens/login_screen.dart';
 import 'package:cources/src/routing/app_routes.dart';
 import 'package:cources/src/theme/theme.dart';
@@ -44,8 +44,8 @@ void main() {
       fallbackLocale: const Locale('en'),
       saveLocale: false,
       child: Builder(
-        builder: (context) => BlocProvider<AuthBloc>(
-          create: (_) => AuthBloc(repository: repository),
+        builder: (context) => BlocProvider<LoginCubit>(
+          create: (_) => LoginCubit(repository),
           child: ScreenUtilInit(
             designSize: const Size(375, 812),
             child: MaterialApp.router(
@@ -59,7 +59,7 @@ void main() {
         ),
       ),
     ));
-    await tester.pumpAndSettle();
+    await settleLocalization(tester);
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('MK'), findsOneWidget);
     expect(find.text('Continue as guest'), findsNothing);

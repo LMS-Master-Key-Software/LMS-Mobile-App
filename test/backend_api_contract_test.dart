@@ -6,7 +6,6 @@ import 'package:cources/src/middleware/auth_token_interceptor.dart';
 import 'package:cources/src/features/profile/presentation/bloc/notification_preferences_cubit.dart';
 import 'package:cources/src/features/profile/data/repositories/api_account_requests_repository.dart';
 import 'package:cources/src/services/api/api_dto.dart';
-import 'package:cources/src/features/dental/domain/lecture_video.dart';
 import 'package:cources/src/services/api/api_runtime.dart';
 import 'package:cources/src/services/api/backend_api_client.dart';
 import 'package:cources/src/services/api/candidate_api_gateway.dart';
@@ -89,11 +88,12 @@ void main() {
     final data = result.getRight().toNullable();
     expect(data?.profileComplete, isFalse);
     expect(adapter.requests.single.method, 'PATCH');
-    expect(adapter.requests.single.path, '/v1/candidate/profile');
+    // `/v1/candidate/profile` is not a route on this API; `/v1/me` is.
+    expect(adapter.requests.single.path, '/v1/me');
     expect(adapter.requests.single.data, {
       'address': null,
-      'country': null,
       'city': null,
+      'country': null,
     });
   });
 
@@ -138,7 +138,7 @@ void main() {
     );
   });
 
-  test('playback and progress DTOs reject unsafe or malformed metadata', () {
+  test('lecture and progress DTOs reject unsafe or malformed metadata', () {
     final lecture = ApiLectureDto.fromJson({
       'id': 'lecture-1',
       'title': 'Introduction',
@@ -156,42 +156,6 @@ void main() {
       }),
       throwsA(isA<ServerFailure>()),
     );
-    final playback = ApiPlaybackDto.fromJson({
-      'url': 'https://media.example.test/stream.m3u8',
-      'expires_at': '2030-01-01T00:00:00Z',
-      'resume_seconds': 12,
-      'capabilities': {'adaptive_quality': true},
-      'completion_policy': {
-        'minimum_watched_ratio': 0.9,
-        'allow_seeking': false,
-      },
-    });
-    expect(playback.capabilities.adaptiveQuality, isTrue);
-    expect(playback.completionPolicy?.allowSeeking, isFalse);
-    expect(
-      () => ApiPlaybackDto.fromJson({
-        'url': 'http://media.example.test/stream.m3u8',
-        'expires_at': '2030-01-01T00:00:00Z',
-        'resume_seconds': 0,
-      }),
-      throwsA(isA<ServerFailure>()),
-    );
-    expect(
-      () => ApiSubtitleTrackDto.fromJson({
-        'id': 'en',
-        'label': 'English',
-        'language': 'en',
-        'url': 'http://media.example.test/subtitles.vtt',
-      }),
-      throwsA(isA<ServerFailure>()),
-    );
-    expect(
-      () => ApiCompletionPolicyDto.fromJson({
-        'minimum_watched_ratio': 1.2,
-        'allow_seeking': true,
-      }),
-      throwsA(isA<ServerFailure>()),
-    );
     expect(
       () => ApiLectureProgressDto.fromJson({
         'position_seconds': -1,
@@ -201,90 +165,7 @@ void main() {
     );
   });
 
-  test('playback DTO selects typed providers and rejects untrusted descriptors',
-      () {
-    final youtube = ApiPlaybackDto.fromJson({
-      'provider': {'type': 'youtube', 'video_id': 'abcdefghijk'},
-      'expires_at': '2030-01-01T00:00:00Z',
-      'resume_seconds': 90,
-    });
-    expect(
-        youtube.authorization.source, const TypeMatcher<YouTubeVideoSource>());
-    expect((youtube.authorization.source as YouTubeVideoSource).videoId,
-        'abcdefghijk');
-
-    final hls = ApiPlaybackDto.fromJson({
-      'provider': {
-        'type': 'protected_hls',
-        'manifest_url': 'https://media.example.test/lecture.m3u8',
-      },
-      'expires_at': '2030-01-01T00:00:00Z',
-      'resume_seconds': 0,
-    });
-    expect(
-        hls.authorization.source, const TypeMatcher<ProtectedHlsVideoSource>());
-    expect(
-        (hls.authorization.source as ProtectedHlsVideoSource)
-            .manifestUri
-            .scheme,
-        'https');
-
-    final proposedYoutube = ApiPlaybackDto.fromJson({
-      'lecture_id': 'lecture_123',
-      'provider': 'youtube',
-      'video_id': 'AbCdEf_1234',
-      'title': 'Medical Lecture',
-      'duration_seconds': 3600,
-      'resume_position_seconds': 420,
-      'expires_at': '2030-01-01T00:00:00Z',
-    });
-    expect(
-      proposedYoutube.authorization.source,
-      isA<YouTubeVideoSource>(),
-    );
-    expect(proposedYoutube.resumeSeconds, 420);
-
-    final proposedHls = ApiPlaybackDto.fromJson({
-      'lecture_id': 'lecture_123',
-      'provider': 'protected_hls',
-      'playback_url': 'https://media.example.test/playlist.m3u8',
-      'expires_at': '2030-01-01T00:00:00Z',
-      'resume_position_seconds': 420,
-    });
-    expect(
-      proposedHls.authorization.source,
-      isA<ProtectedHlsVideoSource>(),
-    );
-    expect(proposedHls.resumeSeconds, 420);
-
-    for (final descriptor in [
-      {'type': 'youtube', 'video_id': 'not-an-id'},
-      {'type': 'protected_hls', 'manifest_url': 'http://example.test/a.m3u8'},
-      {'type': 'mock'},
-      {'type': 'future_provider'},
-    ]) {
-      expect(
-        () => ApiPlaybackDto.fromJson({
-          'provider': descriptor,
-          'expires_at': '2030-01-01T00:00:00Z',
-          'resume_seconds': 0,
-        }),
-        throwsA(isA<ServerFailure>()),
-      );
-    }
-  });
-
-  test('playback request rejects malformed resource IDs before networking',
-      () async {
-    final adapter = _Adapter((_) => (200, '{}'));
-    final result = await CandidateApiGateway(_client(adapter))
-        .authorizePlayback('../other-course', 'lecture-1');
-
-    expect(result.getLeft().toNullable(), isA<ValidationFailure>());
-    expect(adapter.requests, isEmpty);
-  });
-
-  test('Firebase token provider contract injects token and device headers',
+  test('bearer token provider contract injects token and device headers',
       () async {
     final adapter = _Adapter((_) => (200, '{"data":{"id":"candidate-1"}}'));
     final result = await _client(adapter, token: _Token('firebase-id-token'))

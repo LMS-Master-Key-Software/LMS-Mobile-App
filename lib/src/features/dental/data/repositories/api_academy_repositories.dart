@@ -2,26 +2,18 @@ import '../../../../services/api/academy_dto.dart';
 import '../../../../services/api/api_contract.dart';
 import '../../../../services/api/api_dto.dart';
 import '../../../../services/api/backend_api_client.dart';
-import '../../../../utils/failure.dart';
+import '../../../../services/api/learning_api_service.dart';
 import '../../../../utils/typedefs.dart';
 import '../../domain/repositories/academy_repositories.dart';
 
 /// Real implementations. Each one calls the matching `ApiContract` path
-/// through the shared [BackendApiClient], so the Firebase ID token,
+/// through the shared [BackendApiClient], so the Laravel bearer token,
 /// `X-Installation-Secret` and `X-Device-Id` headers are attached by the
 /// existing `AuthTokenInterceptor`.
 ///
-/// None of these endpoints exist on the server yet; they are the contract the
-/// Laravel work is specified against.
-
-List<T> _dataList<T>(Object? body, T Function(Object?) parse) {
-  final root = apiObject(body);
-  final raw = root['data'] ?? root['items'];
-  if (raw is! List) {
-    throw const ServerFailure('Invalid API response: expected a list.');
-  }
-  return raw.map(parse).toList(growable: false);
-}
+/// [ApiLearningCatalogRepository] runs against delivered endpoints. The rest
+/// are still the contract the Laravel work is specified against, and are
+/// reachable in debug only — see `DeliveredFeatures`.
 
 class ApiAccountRepository implements AccountRepository {
   const ApiAccountRepository(this._client);
@@ -72,23 +64,37 @@ class ApiAccountRepository implements AccountRepository {
 }
 
 class ApiLearningCatalogRepository implements LearningCatalogRepository {
-  const ApiLearningCatalogRepository(this._client);
+  ApiLearningCatalogRepository(BackendApiClient client)
+      : _service = LearningApiService(client);
 
-  final BackendApiClient _client;
-
-  @override
-  FutureEither<List<LevelDto>> myLearning() => _client.request(
-        'GET',
-        ApiContract.myLearning,
-        decode: (body) => _dataList(body, LevelDto.fromJson),
-      );
+  final LearningApiService _service;
 
   @override
-  FutureEither<ModuleDto> module(String moduleId) => _client.request(
-        'GET',
-        ApiContract.module(moduleId),
-        decode: (body) => ModuleDto.fromJson(apiData(body)),
-      );
+  FutureEither<List<LevelDto>> myLearning() => _service.getMyLevels();
+
+  @override
+  FutureEither<ModuleDto> module(String moduleId) =>
+      _service.getModule(moduleId);
+
+  @override
+  FutureEither<LectureSummaryDto> lecture(String lectureId) =>
+      _service.getLecture(lectureId);
+
+  @override
+  FutureEither<ResourceDownloadDto> resourceDownload(String resourceId) =>
+      _service.downloadResource(resourceId);
+
+  @override
+  FutureEither<LevelDto> level(String levelId) =>
+      _service.getLevelDetails(levelId);
+
+  @override
+  FutureEither<LevelProgressDto> startLevel(String levelId) =>
+      _service.startLevel(levelId);
+
+  @override
+  FutureEither<LevelProgressDto?> levelProgress(String levelId) =>
+      _service.getLevelProgress(levelId);
 }
 
 class ApiLectureAttachmentsRepository implements LectureAttachmentsRepository {
@@ -104,7 +110,7 @@ class ApiLectureAttachmentsRepository implements LectureAttachmentsRepository {
       _client.request(
         'GET',
         ApiContract.lectureAttachments(courseId, lectureId),
-        decode: (body) => _dataList(body, LectureAttachmentDto.fromJson),
+        decode: (body) => apiList(body, LectureAttachmentDto.fromJson),
       );
 
   @override
@@ -234,7 +240,7 @@ class ApiAssessmentsRepository implements AssessmentsRepository {
       _client.request(
         'GET',
         ApiContract.assessmentQuestions(scope.path, id),
-        decode: (body) => _dataList(body, AssessmentQuestionDto.fromJson),
+        decode: (body) => apiList(body, AssessmentQuestionDto.fromJson),
       );
 
   @override
@@ -272,7 +278,7 @@ class ApiCertificatesRepository implements CertificatesRepository {
   FutureEither<List<CertificateDto>> certificates() => _client.request(
         'GET',
         ApiContract.certificates,
-        decode: (body) => _dataList(body, CertificateDto.fromJson),
+        decode: (body) => apiList(body, CertificateDto.fromJson),
       );
 
   @override

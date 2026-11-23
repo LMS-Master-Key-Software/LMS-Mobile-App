@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:ui' as ui;
-import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
 import 'src/imports/core_imports.dart';
 import 'src/imports/packages_imports.dart';
 import 'src/app.dart';
@@ -55,23 +53,6 @@ Future<void> _bootstrap() async {
   await EasyLocalization.ensureInitialized();
   final initialThemeMode = await const ThemePreferences().load();
   await dotenv.load(fileName: '.env', isOptional: true);
-
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    AppLogger.success(
-      'Firebase initialized successfully',
-      category: LogCategory.backend,
-    );
-  } catch (error, stackTrace) {
-    AppLogger.error(
-      'Firebase initialization failed',
-      error: error,
-      stackTrace: stackTrace,
-      category: LogCategory.backend,
-    );
-  }
 
   await AppConfig.init();
   AppLogger.success(

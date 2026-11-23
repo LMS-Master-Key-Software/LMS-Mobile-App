@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
 
-import '../../features/dental/domain/lecture_video.dart';
 import '../../utils/typedefs.dart';
 import '../../utils/failure.dart';
 import 'api_contract.dart';
@@ -12,7 +11,7 @@ import 'backend_api_client.dart';
 
 /// Typed transport contracts for proposed candidate endpoints. No endpoint
 /// here is considered live until a backend contract test verifies it.
-class CandidateApiGateway implements LectureVideoRepository {
+class CandidateApiGateway {
   const CandidateApiGateway(this.client);
   final BackendApiClient client;
 
@@ -99,22 +98,6 @@ class CandidateApiGateway implements LectureVideoRepository {
               decode: (body) => ApiLectureDto.fromJson(apiData(body)))
           : _invalidResourceId();
 
-  @override
-  FutureEither<LecturePlaybackAuthorization> authorizePlayback(
-    String courseId,
-    String lectureId, {
-    CancelToken? cancelToken,
-  }) async {
-    if (!_validLecturePath(courseId, lectureId)) return _invalidResourceId();
-    final result = await client.request(
-      'POST',
-      ApiContract.playback(courseId, lectureId),
-      cancelToken: cancelToken,
-      decode: (body) => ApiPlaybackDto.fromJson(apiData(body)),
-    );
-    return result.map((dto) => dto.authorization);
-  }
-
   FutureEither<ApiLectureProgressDto> lectureProgress(
           String courseId, String lectureId, {CancelToken? cancelToken}) =>
       _validLecturePath(courseId, lectureId)
@@ -164,42 +147,6 @@ class CandidateApiGateway implements LectureVideoRepository {
       client.request(
           'GET', ApiContract.quizAttempt(courseId, lectureId, attemptId),
           decode: apiData);
-
-  FutureEither<ApiPage<ApiDiscussionPostDto>> lectureAsk(
-          String courseId, String lectureId, {int page = 1}) =>
-      client.request('GET', ApiContract.lectureAsk(courseId, lectureId),
-          query: {'page': page},
-          decode: (body) => ApiPage.parse(body, ApiDiscussionPostDto.fromJson));
-
-  FutureEither<ApiDiscussionPostDto> postAsk(
-          String courseId, String lectureId, String body, {String? parentId}) =>
-      client.request('POST', ApiContract.lectureAsk(courseId, lectureId),
-          data: {'body': body, if (parentId != null) 'parent_id': parentId},
-          decode: (result) => ApiDiscussionPostDto.fromJson(apiData(result)));
-
-  FutureEither<ApiPage<ApiDiscussionPostDto>> conversation(String courseId,
-          {int page = 1}) =>
-      client.request('GET', ApiContract.conversation(courseId),
-          query: {'page': page},
-          decode: (body) => ApiPage.parse(body, ApiDiscussionPostDto.fromJson));
-
-  FutureEither<ApiDiscussionPostDto> postConversation(
-          String courseId, String body, {String? parentId}) =>
-      client.request('POST', ApiContract.conversation(courseId),
-          data: {'body': body, if (parentId != null) 'parent_id': parentId},
-          decode: (result) => ApiDiscussionPostDto.fromJson(apiData(result)));
-
-  FutureEither<bool> reportAsk(
-          String courseId, String lectureId, String postId, String reason) =>
-      client.request(
-          'POST', '${ApiContract.askPost(courseId, lectureId, postId)}/reports',
-          data: {'reason': reason}, decode: (_) => true);
-
-  FutureEither<bool> reportConversationPost(
-          String courseId, String postId, String reason) =>
-      client.request(
-          'POST', '${ApiContract.conversationPost(courseId, postId)}/reports',
-          data: {'reason': reason}, decode: (_) => true);
 
   FutureEither<ApiPage<ApiAnnouncementDto>> announcements(String courseId,
           {int page = 1}) =>

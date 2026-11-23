@@ -10,6 +10,7 @@ import 'package:cources/src/features/auth/presentation/screens/forgot_password_s
 import 'package:cources/src/features/auth/presentation/screens/verify_email_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/reset_password_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/change_password_screen.dart';
+import 'package:cources/src/features/auth/presentation/screens/update_password_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/complete_profile_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/legal_document_screen.dart';
 import 'package:cources/src/features/auth/presentation/widgets/auth_gate.dart';
@@ -34,7 +35,6 @@ import 'package:cources/src/features/study/presentation/screens/community_screen
 import 'package:cources/src/features/dental/presentation/screens/candidate_screens.dart';
 import 'package:cources/src/features/dental/presentation/screens/level_screens.dart';
 import 'package:cources/src/features/dental/presentation/screens/lecture_screens.dart';
-import 'package:cources/src/features/dental/presentation/screens/dental_quiz_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/dental_community_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/dental_account_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/youtube_demo_screen.dart';
@@ -43,6 +43,9 @@ import 'package:cources/src/features/dental/presentation/screens/my_learning_scr
 import 'package:cources/src/features/dental/presentation/screens/attachment_screens.dart';
 import 'package:cources/src/features/dental/presentation/screens/comments_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/module_discussions_screen.dart';
+import 'package:cources/src/features/dental/presentation/bloc/lecture_ask_cubit.dart';
+import 'package:cources/src/features/dental/presentation/bloc/module_details_cubit.dart';
+import 'package:cources/src/features/dental/presentation/bloc/lecture_details_cubit.dart';
 import 'package:cources/src/features/dental/presentation/screens/assessment_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/certificates_screen.dart';
 import 'package:cources/src/features/dental/presentation/screens/notifications_screen.dart';
@@ -60,6 +63,12 @@ import 'package:cources/src/services/api/academy_dto.dart';
 import 'package:cources/src/config/delivered_features.dart';
 import 'package:cources/src/features/dental/domain/video_provider_config.dart';
 
+import 'package:cources/src/features/app_status/presentation/screens/account_blocked_screens.dart';
+import 'package:cources/src/features/dental/presentation/screens/level_completion_screen.dart';
+import 'package:cources/src/features/dental/presentation/screens/level_details_screen.dart';
+import 'package:cources/src/features/dental/presentation/bloc/level_details_cubit.dart';
+import 'package:cources/src/features/dental/presentation/bloc/level_progress_cubit.dart';
+import 'package:cources/src/features/dental/domain/repositories/academy_repositories.dart';
 import 'package:cources/src/shared/widgets/ui/ui_showcase_screen.dart';
 import 'package:flutter/foundation.dart';
 
@@ -88,6 +97,14 @@ Page<void> _launchTransition(GoRouterState state, Widget child) {
     },
   );
 }
+
+/// Scopes a [LectureAskCubit] to one lecture Q&A screen. The cubit holds the
+/// questions of a single lecture, so it is created per route, not app-wide.
+Widget _withLectureAsk(BuildContext context, Widget child) =>
+    BlocProvider<LectureAskCubit>(
+      create: (context) => LectureAskCubit(context.read<LectureAskRepository>()),
+      child: child,
+    );
 
 Widget _protected(GoRouterState state, Widget child) => AuthGate(
       location: state.uri.toString(),
@@ -277,6 +294,13 @@ final GoRouter appRouter = GoRouter(
               child: const AccountSettingsScreen(),
             )),
     GoRoute(
+        path: AppRoutes.updatePassword,
+        name: 'updatePassword',
+        builder: (context, state) => AuthGate(
+              location: state.uri.toString(),
+              child: const UpdatePasswordScreen(),
+            )),
+    GoRoute(
         path: AppRoutes.changePassword,
         name: 'changePassword',
         builder: (context, state) => AuthGate(
@@ -331,16 +355,62 @@ final GoRouter appRouter = GoRouter(
               child: const NotificationSettingsScreen(),
             )),
     GoRoute(
-        path: AppRoutes.accountDeletion,
-        name: 'accountDeletion',
-        builder: (context, state) => AuthGate(
-              location: state.uri.toString(),
-              child: const AccountDeletionScreen(),
-            )),
-    GoRoute(
         path: AppRoutes.authRequired,
         name: 'authRequired',
         builder: (context, state) => const AuthRequiredScreen()),
+    // Terminal account states. Both clear or invalidate the session, so they
+    // are intentionally outside AuthGate: the gate would bounce back to login
+    // and the candidate would never read the reason.
+    GoRoute(
+        path: AppRoutes.accountSuspended,
+        name: 'accountSuspended',
+        builder: (context, state) => AccountSuspendedScreen(
+              reason: state.uri.queryParameters['reason'],
+            )),
+    GoRoute(
+        path: AppRoutes.deviceLimit,
+        name: 'deviceLimit',
+        builder: (context, state) => DeviceLimitScreen(
+              reason: state.uri.queryParameters['reason'],
+            )),
+    GoRoute(
+        path: AppRoutes.levelDetails,
+        name: 'levelDetails',
+        builder: (context, state) => _protected(
+              state,
+              MultiBlocProvider(
+                providers: [
+                  BlocProvider<LevelDetailsCubit>(
+                    create: (context) => LevelDetailsCubit(
+                      context.read<LearningCatalogRepository>(),
+                    ),
+                  ),
+                  BlocProvider<LevelProgressCubit>(
+                    create: (context) => LevelProgressCubit(
+                      context.read<LearningCatalogRepository>(),
+                    ),
+                  ),
+                ],
+                child: LevelDetailsScreen(
+                  levelId: state.pathParameters['level']!,
+                ),
+              ),
+            )),
+    GoRoute(
+        path: AppRoutes.levelCompleted,
+        name: 'levelCompleted',
+        builder: (context, state) => _protected(
+              state,
+              BlocProvider<LevelProgressCubit>(
+                create: (context) => LevelProgressCubit(
+                  context.read<LearningCatalogRepository>(),
+                ),
+                child: LevelCompletionScreen(
+                  levelId: state.pathParameters['level']!,
+                  levelTitle: state.uri.queryParameters['title'],
+                ),
+              ),
+            )),
     GoRoute(
         path: AppRoutes.learningStats,
         name: 'learningStats',
@@ -531,10 +601,6 @@ final GoRouter appRouter = GoRouter(
           name: 'dentalLearningHistory',
           builder: (context, state) => const DentalLearningHistoryScreen()),
     GoRoute(
-        path: AppRoutes.myLevel,
-        name: 'myLevel',
-        builder: (context, state) => _protected(state, const MyLevelScreen())),
-    GoRoute(
         path: AppRoutes.levelLibrary,
         name: 'levelLibrary',
         builder: (context, state) => _protected(
@@ -546,15 +612,30 @@ final GoRouter appRouter = GoRouter(
         path: AppRoutes.dentalModule,
         name: 'dentalModule',
         builder: (context, state) => _protected(
-            state, DentalModuleScreen(moduleId: state.pathParameters['id']!))),
+            state,
+            BlocProvider<ModuleDetailsCubit>(
+              create: (context) => ModuleDetailsCubit(
+                context.read<LearningCatalogRepository>(),
+              ),
+              child: DentalModuleScreen(
+                moduleId: state.pathParameters['id']!,
+                levelId: state.uri.queryParameters['level'],
+              ),
+            ))),
     GoRoute(
         path: AppRoutes.dentalLecture,
         name: 'dentalLecture',
         builder: (context, state) => AuthGate(
               location: state.uri.toString(),
-              child: DentalLectureScreen(
-                moduleId: state.pathParameters['module']!,
-                lectureId: state.pathParameters['lecture']!,
+              child: BlocProvider<LectureDetailsCubit>(
+                create: (context) => LectureDetailsCubit(
+                  context.read<LearningCatalogRepository>(),
+                ),
+                child: DentalLectureScreen(
+                  moduleId: state.pathParameters['module']!,
+                  lectureId: state.pathParameters['lecture']!,
+                  levelId: state.uri.queryParameters['level'],
+                ),
               ),
             )),
     GoRoute(
@@ -579,60 +660,44 @@ final GoRouter appRouter = GoRouter(
               ),
             )),
     GoRoute(
-        path: AppRoutes.dentalQuiz,
-        name: 'dentalQuiz',
-        builder: (context, state) => _protected(
-            state,
-            DentalQuizScreen(
-                moduleId: state.pathParameters['module']!,
-                lectureId: state.pathParameters['lecture']!))),
-    GoRoute(
-        path: AppRoutes.dentalQuizResult,
-        name: 'dentalQuizResult',
-        builder: (context, state) => _protected(
-            state,
-            DentalQuizResultScreen(
-                moduleId: state.pathParameters['module']!,
-                lectureId: state.pathParameters['lecture']!))),
-    GoRoute(
         path: AppRoutes.dentalAsk,
         name: 'dentalAsk',
         builder: (context, state) => _protected(
             state,
-            DentalAskScreen(
-                moduleId: state.pathParameters['module']!,
-                lectureId: state.pathParameters['lecture']!))),
+            _withLectureAsk(
+              context,
+              DentalAskScreen(
+                  moduleId: state.pathParameters['module']!,
+                  lectureId: state.pathParameters['lecture']!),
+            ))),
     GoRoute(
         path: AppRoutes.dentalAskCompose,
         name: 'dentalAskCompose',
         builder: (context, state) => _protected(
             state,
-            DentalAskComposeScreen(
-                moduleId: state.pathParameters['module']!,
-                lectureId: state.pathParameters['lecture']!,
-                replyTo: state.uri.queryParameters['reply']))),
+            _withLectureAsk(
+              context,
+              DentalAskComposeScreen(
+                  moduleId: state.pathParameters['module']!,
+                  lectureId: state.pathParameters['lecture']!,
+                  replyTo: state.uri.queryParameters['reply']),
+            ))),
     GoRoute(
         path: AppRoutes.dentalAskDetail,
         name: 'dentalAskDetail',
         builder: (context, state) => _protected(
             state,
-            DentalAskDetailScreen(
-                moduleId: state.pathParameters['module']!,
-                lectureId: state.pathParameters['lecture']!,
-                postId: state.pathParameters['post']!))),
-    GoRoute(
-        path: AppRoutes.dentalConversation,
-        name: 'dentalConversation',
-        builder: (context, state) => _protected(state,
-            DentalConversationScreen(moduleId: state.pathParameters['id']!))),
+            _withLectureAsk(
+              context,
+              DentalAskDetailScreen(
+                  moduleId: state.pathParameters['module']!,
+                  lectureId: state.pathParameters['lecture']!,
+                  postId: state.pathParameters['post']!),
+            ))),
     GoRoute(
         path: AppRoutes.deviceInfo,
         name: 'deviceInfo',
         builder: (context, state) => const DeviceInfoScreen()),
-    GoRoute(
-        path: AppRoutes.contentProtection,
-        name: 'contentProtection',
-        builder: (context, state) => const ContentProtectionScreen()),
     // ── Features built against the proposed API contract ──
     // Only the learning tree and lecture resources are delivered by the API.
     // Everything else below still reads fixtures, so those routes are
@@ -663,11 +728,18 @@ final GoRouter appRouter = GoRouter(
                 assessmentId: id,
                 getAssessment: GetAssessment(repository),
                 startAttempt: StartAssessmentAttempt(repository),
+                getAttempt: GetAssessmentAttempt(repository),
                 saveAnswer: SaveAssessmentAnswer(repository),
                 submitAttempt: SubmitAssessmentAttempt(repository),
                 now: DateTime.now,
               ),
-              child: candidate.AssessmentScreen(assessmentId: id),
+              child: candidate.AssessmentScreen(
+                assessmentId: id,
+                // The server does not send `level_id` on the assessment yet,
+                // so the level tree hands it over instead. The result screen
+                // needs it to re-read the pin after a pass.
+                levelId: state.uri.queryParameters['level'],
+              ),
             ),
           );
         }),
@@ -678,13 +750,24 @@ final GoRouter appRouter = GoRouter(
           final repository = context.read<AssessmentRepository>();
           return _protected(
             state,
-            BlocProvider<AssessmentResultCubit>(
-              create: (_) => AssessmentResultCubit(
-                getResult: GetAssessmentResult(repository),
-              ),
+            MultiBlocProvider(
+              providers: [
+                BlocProvider<AssessmentResultCubit>(
+                  create: (_) => AssessmentResultCubit(
+                    getResult: GetAssessmentResult(repository),
+                  ),
+                ),
+                // Owns the post-pass `GET /levels/{level}/progress` re-check.
+                BlocProvider<LevelProgressCubit>(
+                  create: (context) => LevelProgressCubit(
+                    context.read<LearningCatalogRepository>(),
+                  ),
+                ),
+              ],
               child: AssessmentResultScreen(
                 assessmentId: state.pathParameters['assessment']!,
                 attemptId: state.pathParameters['attempt']!,
+                levelId: state.uri.queryParameters['level'],
               ),
             ),
           );

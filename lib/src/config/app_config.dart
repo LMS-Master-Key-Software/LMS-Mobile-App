@@ -35,6 +35,6 @@ class AppConfig {
   }
 
   static String _getBaseUrl() {
-    return dotenv.get('API_BASE_URL', fallback: '');
+    return dotenv.get('API_BASE_URL', fallback: ApiDefaults.baseUrl);
   }
 }

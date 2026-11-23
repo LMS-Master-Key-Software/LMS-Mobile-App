@@ -122,10 +122,13 @@ class MockAccountRepository implements AccountRepository {
 }
 
 class MockLearningCatalogRepository implements LearningCatalogRepository {
-  const MockLearningCatalogRepository(this._api, {this.behavior});
+  MockLearningCatalogRepository(this._api, {this.behavior});
 
   final MockApi _api;
   final MockBehavior? behavior;
+
+  /// Release pins handed out by [startLevel], keyed by level id.
+  final Map<String, LevelProgressDto> _pins = {};
 
   @override
   FutureEither<List<LevelDto>> myLearning() async {
@@ -149,6 +152,74 @@ class MockLearningCatalogRepository implements LearningCatalogRepository {
         }
       }
       return left(const NotFoundFailure('The requested item was not found.'));
+    });
+  }
+
+  /// Walks the fixture tree, mirroring `GET /v1/lectures/{lecture}`.
+  @override
+  FutureEither<LectureSummaryDto> lecture(String lectureId) async {
+    final result = await myLearning();
+    return result.flatMap((levels) {
+      for (final level in levels) {
+        for (final module in level.modules) {
+          for (final lecture in module.lectures) {
+            if (lecture.id == lectureId) return right(lecture);
+          }
+        }
+      }
+      return left(const NotFoundFailure('The requested item was not found.'));
+    });
+  }
+
+  /// There is no local fixture for a signed download, and inventing one would
+  /// put a fake URL in front of a reviewer.
+  @override
+  FutureEither<ResourceDownloadDto> resourceDownload(String resourceId) async =>
+      left(const BackendUnavailableFailure(
+          'Resource downloads need the real API.'));
+
+  @override
+  FutureEither<LevelDto> level(String levelId) async {
+    final result = await myLearning();
+    return result.flatMap((levels) {
+      for (final level in levels) {
+        if (level.id == levelId) return right(level);
+      }
+      return left(const NotFoundFailure('The requested item was not found.'));
+    });
+  }
+
+  /// Mirrors the idempotent server behaviour: the first call pins the start,
+  /// every later call returns that same pin.
+  @override
+  FutureEither<LevelProgressDto> startLevel(String levelId) async {
+    final pinned = _pins[levelId];
+    if (pinned != null) return right(pinned);
+    final result = await _api.read('level_progress', behavior: behavior);
+    return result.flatMap((body) {
+      try {
+        final dto = LevelProgressDto.fromJson(body);
+        _pins[levelId] = dto;
+        return right(dto);
+      } catch (error, stackTrace) {
+        return left(Failure.fromException(error, stackTrace));
+      }
+    });
+  }
+
+  @override
+  FutureEither<LevelProgressDto?> levelProgress(String levelId) async {
+    final pinned = _pins[levelId];
+    if (pinned != null) return right(pinned);
+    // No pin yet: the fixture mirrors `{"data": null}` from the server.
+    final result =
+        await _api.read('level_progress_not_started', behavior: behavior);
+    return result.flatMap((body) {
+      try {
+        return right(LevelProgressDto.fromEnvelope(body));
+      } catch (error, stackTrace) {
+        return left(Failure.fromException(error, stackTrace));
+      }
     });
   }
 }

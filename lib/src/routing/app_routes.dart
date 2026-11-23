@@ -35,6 +35,14 @@ abstract final class AppRoutes {
   static const String editProfile = '/profile/edit';
   static const String accountSettings = '/profile/settings';
   static const String changePassword = '/profile/change-password';
+
+  /// Voluntary password change from account settings
+  /// (`POST /v1/auth/change-password`).
+  ///
+  /// [changePassword] is the *forced* first-login screen that every account
+  /// gate redirects to; this one is the candidate's own choice and can be
+  /// dismissed.
+  static const String updatePassword = '/profile/update-password';
   static const String completeProfile = '/complete-profile';
   static const String terms = '/legal/terms';
   static const String privacy = '/legal/privacy';
@@ -42,8 +50,20 @@ abstract final class AppRoutes {
   static const String updateRequired = '/update-required';
   static const String about = '/about';
   static const String notificationSettings = '/profile/notifications';
-  static const String accountDeletion = '/profile/delete-account';
   static const String authRequired = '/auth-required';
+
+  /// Terminal screen for `403 ACCOUNT_SUSPENDED`.
+  static const String accountSuspended = '/account/suspended';
+
+  /// Terminal screen for `409 DEVICE_RESET_REQUIRED`.
+  static const String deviceLimit = '/account/device-limit';
+
+  /// One level: `GET /v1/levels/{level}` plus the idempotent start call.
+  static const String levelDetails = '/academy/levels/:level';
+
+  /// Level completion celebration, reached after the server reports
+  /// `status: "completed"` on `GET /v1/levels/{level}/progress`.
+  static const String levelCompleted = '/academy/levels/:level/completed';
   static const String learningStats = '/profile/statistics';
   static const String purchaseHistory = '/profile/purchases';
   static const String helpSupport = '/support';
@@ -84,13 +104,11 @@ abstract final class AppRoutes {
   static const String candidateProfile = '/dental/profile';
   static const String candidateProfileReview = '/dental/profile/review';
   static const String documentVerification = '/dental/document';
-  static const String verificationStatus = '/dental/verification';
   static const String dentalScenarios = '/debug/dental-scenarios';
   static const String dentalDashboard = '/dental/dashboard';
   static const String dentalLearningHistory = '/dental/learning-history';
   static const String legacyCatalog = '/debug/legacy-catalog';
   static const String youtubeDemo = '/debug/youtube-demo';
-  static const String myLevel = '/dental/my-level';
   static const String levelLibrary = '/dental/level/:level';
   static const String dentalModule = '/dental/module/:id';
   static const String dentalLecture = '/dental/module/:module/lecture/:lecture';
@@ -98,18 +116,12 @@ abstract final class AppRoutes {
       '/dental/module/:module/lecture/:lecture/player';
   static const String dentalPlayerFullscreen =
       '/dental/module/:module/lecture/:lecture/fullscreen';
-  static const String dentalQuiz =
-      '/dental/module/:module/lecture/:lecture/quiz';
-  static const String dentalQuizResult =
-      '/dental/module/:module/lecture/:lecture/quiz/result';
   static const String dentalAsk = '/dental/module/:module/lecture/:lecture/ask';
   static const String dentalAskCompose =
       '/dental/module/:module/lecture/:lecture/ask/compose';
   static const String dentalAskDetail =
       '/dental/module/:module/lecture/:lecture/ask/:post';
-  static const String dentalConversation = '/dental/module/:id/conversation';
   static const String deviceInfo = '/dental/device';
-  static const String contentProtection = '/dental/content-protection';
   static const String dentalAnnouncements = '/dental/announcements';
   static const String dentalAnnouncementDetail = '/dental/announcements/:id';
 

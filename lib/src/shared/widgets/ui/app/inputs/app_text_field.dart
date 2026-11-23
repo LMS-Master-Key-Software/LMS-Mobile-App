@@ -8,6 +8,7 @@ class AppTextField extends StatelessWidget {
     this.hint,
     this.controller,
     this.validator,
+    this.errorText,
     this.onChanged,
     this.onFieldSubmitted,
     this.focusNode,
@@ -30,6 +31,7 @@ class AppTextField extends StatelessWidget {
   final String? hint;
   final TextEditingController? controller;
   final FormFieldValidator<String>? validator;
+  final String? errorText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onFieldSubmitted;
   final FocusNode? focusNode;
@@ -51,6 +53,7 @@ class AppTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final useCupertino = context.resolveCupertinoUi(platform);
     final cs = context.colors;
+    final hasError = errorText != null && errorText!.trim().isNotEmpty;
 
     if (useCupertino) {
       return Column(
@@ -85,9 +88,24 @@ class AppTextField extends StatelessWidget {
                   ? cs.surfaceContainerLowest
                   : cs.surfaceContainerHighest.withValues(alpha: 0.4),
               borderRadius: pill ? AppBorders.full : AppBorders.input,
-              border: pill ? null : Border.all(color: cs.outlineVariant),
+              border: pill
+                  ? null
+                  : Border.all(
+                      color: hasError ? cs.error : cs.outlineVariant,
+                    ),
             ),
           ),
+          if (hasError)
+            Padding(
+              padding: EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                errorText!,
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: cs.error,
+                  height: 1.3,
+                ),
+              ),
+            ),
         ],
       );
     }
@@ -112,6 +130,7 @@ class AppTextField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        errorText: errorText,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
         filled: true,

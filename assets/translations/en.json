@@ -18,7 +18,11 @@
     "later": "Continue for now",
     "not_found": "Page not found",
     "not_found_body": "This link is unavailable or has moved.",
-    "go_home": "Go to home"
+    "go_home": "Go to home",
+    "account_suspended": "Account suspended",
+    "account_suspended_body": "Your account has been suspended. Contact support to find out why and what to do next.",
+    "device_limit": "Device limit reached",
+    "device_limit_body": "This account is already active on another device. Contact support to move it to this one."
   },
   "account": {
     "about": "About Master key academy",
@@ -35,12 +39,6 @@
     "notification_discussions": "Discussion replies",
     "notification_announcements": "Announcements",
     "no_notifications": "No notifications match your current preferences.",
-    "delete": "Delete account",
-    "delete_body": "Account deletion must be completed securely by the service team.",
-    "delete_backend": "Online deletion is not available in this app build. Preparing a request does not delete your account or data.",
-    "delete_ack": "I understand that this does not delete my account.",
-    "prepare_request": "Prepare deletion request",
-    "delete_prepared": "Request prepared on this device. Contact support to submit and verify your request.",
     "delete_request_text": "I would like to request deletion of my Master key academy account. Please explain the identity verification and data retention process.",
     "device_reset_request_text": "I need help with my registered device. Please review my account and explain the administrator device reset process."
   },
@@ -182,7 +180,9 @@
     "error_unauthorized": "You are not authorized. Please sign in again.",
     "error_forbidden": "You do not have permission to do that.",
     "error_validation": "Please check the information and try again.",
-    "error_generic": "Something went wrong. Please try again."
+    "error_generic": "Something went wrong. Please try again.",
+    "password_must_differ": "Choose a password different from your current one.",
+    "update_password_notice": "You stay signed in on this device. Other devices will need the new password."
   },
   "medical": {
     "home": "Home",
@@ -635,7 +635,6 @@
     "resumeAt": "Resume at",
     "uploading": "Simulating upload…",
     "submitDemoDocument": "Submit demo document",
-    "verificationStatus": "Verification status",
     "notRegistered": "Not registered",
     "registerHint": "Start the candidate demo to explore the required steps.",
     "profileIncomplete": "Profile incomplete",
@@ -682,12 +681,10 @@
     "levelPendingHint": "An administrator assigns Level 1 or Level 2 after review.",
     "assignedLevelHint": "Your approved level determines the lecture library you can open.",
     "openLibrary": "Open level library",
-    "levelAccessNotice": "Level access is simulated locally; production access must be enforced by the backend.",
     "libraryIntro": "Browse courses and lectures in your assigned level.",
     "course": "Course",
     "lectures": "Lectures",
     "notWatched": "Not watched",
-    "courseConversation": "Course conversation",
     "lecture": "Lecture",
     "openPlayer": "Open video player",
     "lectureQuiz": "Lecture quiz",
@@ -752,8 +749,6 @@
     "reportSavedLocally": "Report saved on this device only; it was not sent.",
     "yourMessage": "Your message",
     "saveLocalQuestion": "Save question locally",
-    "noMessages": "No messages yet",
-    "conversationEmptyHint": "Start a general course discussion.",
     "reply": "Reply",
     "replying": "Replying to a message",
     "saveLocalMessage": "Save message locally",
@@ -769,7 +764,6 @@
     "read": "Read",
     "unread": "Unread",
     "newLecture": "Lecture update",
-    "notificationVerificationBody": "Open your current verification status. This is a local demo notification.",
     "notificationLectureBody": "Check your assigned level for available lectures. This is a local demo notification.",
     "verificationCodeDemo": "Verification code preview",
     "emailVerification": "Email verification demo",
@@ -784,13 +778,6 @@
     "documentSelectionNotice": "The selected filename stays local. Submit only simulates upload and review.",
     "fileSelectionError": "Could not select a file. Try again or use a demo sample.",
     "sampleDiscussion": "Sample discussion · demo",
-    "protectedContent": "Protected content",
-    "levelProtection": "Assigned-level access",
-    "levelProtectionBody": "Lectures are limited to the approved level in this local demo. A production server must enforce access.",
-    "recordingNotice": "Screen recording policy",
-    "recordingNoticeBody": "Production playback may restrict recording. This demo does not detect or block recording or screenshots.",
-    "deviceProtection": "Single-device access",
-    "protectionDemoNotice": "Encrypted HLS, signed URLs, watermarking and DRM are not active in this demo.",
     "serverDiscussionNotice": "Posts are loaded from the candidate API and may be subject to moderation.",
     "moderationRejected": "Not approved",
     "serverQuizNotice": "This assessment is delivered and scored by the server.",
@@ -887,7 +874,18 @@
     "education": "Education",
     "registeredDevice": "Registered device",
     "deviceBoundAt": "Bound at",
-    "deviceResetStatus": "Reset request"
+    "deviceResetStatus": "Reset request",
+    "quizForLecture": "Quiz: {}",
+    "instructorReply": "Instructor",
+    "noAnnouncements": "No announcements yet",
+    "announcementsEmptyHint": "Academy announcements will appear here.",
+    "announcementsReadOnly": "Posted by the academy.",
+    "awaitingReply": "Awaiting instructor reply",
+    "yourQuestion": "Your question",
+    "askEmptyHintReadOnly": "Questions from candidates and instructor replies appear here.",
+    "questionsHeading": "Questions and replies",
+    "questionSubmitted": "Your question was sent",
+    "resourceUnavailable": "This file could not be opened. Try again."
   },
   "notifications": {
     "all": "All",
@@ -897,7 +895,18 @@
   "profile": {
     "address": "Address (optional)",
     "country": "Country (optional)",
-    "city": "City (optional)"
+    "city": "City (optional)",
+    "locationLabel": "Location",
+    "noLocation": "No location saved yet. Add yours from Edit profile.",
+    "locationOnlyNotice": "Address, city and country are the only details you can change here. Your name, email and phone are managed by the academy.",
+    "identityReadOnly": "Managed by the academy",
+    "statusActive": "Active",
+    "statusPending": "Pending",
+    "statusSuspended": "Suspended",
+    "statusOtherDevice": "Active on another device",
+    "statusUnknown": "Status unavailable",
+    "passwordNeverChanged": "Still using the password issued by the academy.",
+    "passwordChangedAt": "Last changed {}"
   },
   "preferences": {
     "title": "Preferences",
@@ -956,6 +965,30 @@
     "notFound": "This assessment could not be found.",
     "offline": "The server could not be reached. Check your connection and try again.",
     "conflict": "The attempt state changed. Reload the assessment.",
-    "tooManyAttempts": "You have reached the attempt limit. Try again later."
+    "tooManyAttempts": "You have reached the attempt limit. Try again later.",
+    "notAvailable": "Assessment is not available",
+    "notAvailableBody": "There is no assessment published for this release yet."
+  },
+  "level": {
+    "open": "Open level",
+    "notStarted": "You have not started this level yet.",
+    "statusInProgress": "In progress",
+    "statusCompleted": "Completed",
+    "startedOn": "Started on {}",
+    "completedOnValue": "Completed on {}",
+    "completedTitle": "Level complete",
+    "completedHeadline": "Congratulations!",
+    "completedSubtitle": "You have completed this level.",
+    "completedOn": "Completed on",
+    "completedEmailNotice": "A confirmation email is on its way to you.",
+    "backToLearning": "Back to my learning",
+    "notAvailable": "This level has no published release.",
+    "notAvailableBody": "There is nothing published for this level yet. Please check again later.",
+    "accessDenied": "Level access is denied",
+    "accessDeniedBody": "Your account is not allowed to open this level."
+  },
+  "content": {
+    "unavailable": "Content is unavailable",
+    "unavailableBody": "This content is not part of your current release."
   }
 }

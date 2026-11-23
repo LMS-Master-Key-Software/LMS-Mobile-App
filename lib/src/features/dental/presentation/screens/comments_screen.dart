@@ -27,8 +27,6 @@ class CommentsScreen extends StatefulWidget {
 
 class _CommentsScreenState extends State<CommentsScreen> {
   final _composer = TextEditingController();
-  String? _replyTo;
-  String? _replyToName;
 
   void _load() => context.read<CommentsCubit>().load(widget.scope, widget.id);
 
@@ -49,19 +47,11 @@ class _CommentsScreenState extends State<CommentsScreen> {
   Future<void> _send() async {
     final text = _composer.text.trim();
     if (text.isEmpty) return;
-    final cubit = context.read<CommentsCubit>();
-    final parent = _replyTo;
-    final ok = parent == null
-        ? await cubit.add(widget.scope, widget.id, text)
-        : await cubit.reply(widget.scope, widget.id, parent, text);
+    // Students post their own comment; replying is an instructor action.
+    final ok =
+        await context.read<CommentsCubit>().add(widget.scope, widget.id, text);
     if (!mounted) return;
-    if (ok) {
-      _composer.clear();
-      setState(() {
-        _replyTo = null;
-        _replyToName = null;
-      });
-    }
+    if (ok) _composer.clear();
   }
 
   @override
@@ -73,17 +63,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
       onRefresh: () async => _load(),
       bottom: _Composer(
         controller: _composer,
-        hint: _replyTo == null
-            ? 'dental.writeComment'.tr()
-            : '${'dental.writeReply'.tr()} · ${_replyToName ?? ''}',
+        hint: 'dental.writeComment'.tr(),
         busy: state.posting,
         failure: state.postFailure,
-        onCancelReply: _replyTo == null
-            ? null
-            : () => setState(() {
-                  _replyTo = null;
-                  _replyToName = null;
-                }),
         onSend: () => unawaited(_send()),
       ),
       children: [
@@ -100,13 +82,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
               : Column(
                   children: [
                     for (final comment in comments)
-                      CommentTile(
-                        comment: comment,
-                        onReply: () => setState(() {
-                          _replyTo = comment.id;
-                          _replyToName = comment.authorName;
-                        }),
-                      ),
+                      CommentTile(comment: comment),
                   ],
                 ),
         ),
@@ -117,15 +93,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
 /// One comment plus its replies.
 class CommentTile extends StatelessWidget {
-  const CommentTile({
-    super.key,
-    required this.comment,
-    this.onReply,
-    this.depth = 0,
-  });
+  const CommentTile({super.key, required this.comment, this.depth = 0});
 
   final CommentDto comment;
-  final VoidCallback? onReply;
   final int depth;
 
   @override
@@ -159,11 +129,6 @@ class CommentTile extends StatelessWidget {
             ),
             SizedBox(height: AppSpacing.xs),
             Text(comment.body, style: context.textTheme.bodyMedium),
-            if (onReply != null && depth == 0) ...[
-              SizedBox(height: AppSpacing.xs),
-              AppTextButton(
-                  label: 'dental.replyAction'.tr(), onPressed: onReply!),
-            ],
             for (final reply in comment.replies)
               Padding(
                 padding: EdgeInsets.only(top: AppSpacing.sm),
@@ -184,7 +149,6 @@ class _Composer extends StatelessWidget {
     required this.busy,
     required this.onSend,
     this.failure,
-    this.onCancelReply,
   });
 
   final TextEditingController controller;
@@ -192,7 +156,6 @@ class _Composer extends StatelessWidget {
   final bool busy;
   final VoidCallback onSend;
   final Failure? failure;
-  final VoidCallback? onCancelReply;
 
   @override
   Widget build(BuildContext context) {
@@ -213,12 +176,6 @@ class _Composer extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (onCancelReply != null)
-                  IconButton(
-                    onPressed: onCancelReply,
-                    icon: const Icon(Icons.close),
-                    tooltip: 'dental.cancel'.tr(),
-                  ),
                 Expanded(
                   child: AppTextField(controller: controller, label: hint),
                 ),

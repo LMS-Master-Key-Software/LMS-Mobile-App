@@ -17,22 +17,74 @@ String lockMessage(LockReason reason) => switch (reason) {
     };
 
 /// One consistent error presentation for every academy screen.
-class AcademyError extends StatelessWidget {
+///
+/// Before rendering anything it asks [handleApiFailure] whether the failure
+/// owns a destination. A suspended account, a device conflict, a forced
+/// password change or an expired session each navigate away instead of being
+/// flattened into one generic message here.
+class AcademyError extends StatefulWidget {
   const AcademyError({super.key, required this.failure, this.onRetry});
 
   final Failure failure;
   final VoidCallback? onRetry;
 
   @override
+  State<AcademyError> createState() => _AcademyErrorState();
+}
+
+class _AcademyErrorState extends State<AcademyError> {
+  ApiFailurePresentation _presentation = ApiFailurePresentation.inline;
+  Failure? _dispatched;
+
+  @override
+  void initState() {
+    super.initState();
+    _dispatch();
+  }
+
+  @override
+  void didUpdateWidget(AcademyError oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.failure != widget.failure) _dispatch();
+  }
+
+  /// Navigation cannot happen during build, so it is deferred one frame.
+  void _dispatch() {
+    if (_dispatched == widget.failure) return;
+    _dispatched = widget.failure;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final presentation = handleApiFailure(context, widget.failure);
+      if (mounted && presentation != _presentation) {
+        setState(() => _presentation = presentation);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final locked = failure is ForbiddenFailure;
+    // Already leaving this screen: do not flash an error on the way out.
+    if (_presentation == ApiFailurePresentation.navigated) {
+      return const AppLoading();
+    }
+    if (isFullScreenFailure(widget.failure)) {
+      return ApiFailureView(
+        failure: widget.failure,
+        action: AppButton(
+          label: 'mvp.contact_support'.tr(),
+          variant: ButtonVariant.outline,
+          onPressed: () => context.push(AppRoutes.contactSupport),
+        ),
+      );
+    }
+    final copy = apiFailureCopy(widget.failure);
     return MedicalEmpty(
-      icon: locked ? Icons.lock_outline : Icons.cloud_off_outlined,
-      title: locked ? 'dental.lockedContent'.tr() : 'status.server'.tr(),
-      message: failure.message,
-      action: onRetry == null
+      icon: copy.icon,
+      title: copy.title,
+      message: copy.message,
+      action: widget.onRetry == null
           ? null
-          : AppButton(label: 'status.retry'.tr(), onPressed: onRetry!),
+          : AppButton(label: 'status.retry'.tr(), onPressed: widget.onRetry!),
     );
   }
 }

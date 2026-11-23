@@ -13,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_test_helpers.dart';
 
 void main() {
   testWidgets('guest course tabs, category filter and saved state work',
@@ -59,7 +60,7 @@ void main() {
         ),
       ),
     ));
-    await tester.pumpAndSettle();
+    await settleLocalization(tester);
     expect(find.text('Master key academy Platform'), findsOneWidget);
 
     bloc.add(const CourseTabChanged(1));

@@ -64,25 +64,31 @@ class AppListTile extends StatelessWidget {
       );
     }
 
-    return ListTile(
-      leading: leading,
-      title: Text(
-        title,
-        style: textTheme.bodyLarge?.copyWith(color: colors.onSurface),
-      ),
-      subtitle: subtitle == null
-          ? null
-          : Text(
-              subtitle!,
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
+    // ListTile paints its background and ink splashes on the nearest Material
+    // ancestor. Panels and cards in this app put a coloured DecoratedBox in
+    // between, which would hide both. A transparent Material restores them.
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        leading: leading,
+        title: Text(
+          title,
+          style: textTheme.bodyLarge?.copyWith(color: colors.onSurface),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle!,
+                style: textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
-            ),
-      trailing: trailing,
-      onTap: onTap,
-      dense: dense,
-      contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      shape: const RoundedRectangleBorder(borderRadius: AppBorders.md),
+        trailing: trailing,
+        onTap: onTap,
+        dense: dense,
+        contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        shape: const RoundedRectangleBorder(borderRadius: AppBorders.md),
+      ),
     );
   }
 }

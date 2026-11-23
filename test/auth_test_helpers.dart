@@ -1,15 +1,40 @@
 import 'dart:async';
 
+import 'package:cources/src/features/auth/domain/entities/auth_session.dart';
 import 'package:cources/src/features/auth/domain/entities/user.dart';
 import 'package:cources/src/features/auth/domain/repositories/auth_repository.dart';
 import 'package:cources/src/utils/failure.dart';
 import 'package:cources/src/utils/typedefs.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void initializeMockApiRuntime() {
   dotenv
       .loadFromString(isOptional: true, mergeWith: const {'API_MODE': 'mock'});
+}
+
+/// Pumps until `EasyLocalization` has finished reading its asset bundle.
+///
+/// Loading the translations is real async I/O. `pumpAndSettle` only drains
+/// scheduled frames, so it can return while the read is still in flight —
+/// and until it completes `EasyLocalization` renders an empty placeholder,
+/// no route is built, and every `find.byType` on a screen fails with no
+/// exception to explain it.
+///
+/// `runAsync` is what actually lets the read progress. The loop makes the
+/// wait independent of how large the translation files are: adding a key used
+/// to be enough to tip these tests over.
+Future<void> settleLocalization(WidgetTester tester) async {
+  for (var attempt = 0; attempt < 10; attempt++) {
+    await tester.pumpAndSettle();
+    if (find.byType(Scaffold, skipOffstage: false).evaluate().isNotEmpty) {
+      return;
+    }
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  }
+  await tester.pumpAndSettle();
 }
 
 const verifiedUser = AppUser(
@@ -33,7 +58,9 @@ class FakeAuthRepository implements AuthRepository {
   Failure? failure;
   AppUser? restoredUser;
   bool restoreFails = false;
-  Completer<Either<Failure, AppUser>>? loginCompleter;
+  Completer<Either<Failure, AuthSession>>? loginCompleter;
+  Completer<Either<Failure, void>>? changePasswordCompleter;
+  Completer<Either<Failure, AppUser>>? voluntaryChangeCompleter;
 
   int loginCalls = 0;
   int signUpCalls = 0;
@@ -42,6 +69,7 @@ class FakeAuthRepository implements AuthRepository {
   int forgotCalls = 0;
   int resetCalls = 0;
   int changePasswordCalls = 0;
+  int voluntaryChangeCalls = 0;
   int updateProfileCalls = 0;
   int logoutCalls = 0;
 
@@ -59,14 +87,20 @@ class FakeAuthRepository implements AuthRepository {
   Either<Failure, T> _result<T>(T value) =>
       failure == null ? right(value) : left(failure!);
 
+  /// Set to drive the pending-initial-password branch of `LoginCubit`.
+  bool requiresPasswordChange = false;
+
   @override
-  FutureEither<AppUser> login({
+  FutureEither<AuthSession> login({
     required String email,
     required String password,
   }) {
     loginCalls++;
     if (loginCompleter != null) return loginCompleter!.future;
-    return Future.value(_result(user));
+    return Future.value(_result(AuthSession(
+      user: user,
+      requiresPasswordChange: requiresPasswordChange,
+    )));
   }
 
   @override
@@ -124,12 +158,27 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  FutureEither<void> changePassword({
+  FutureEither<void> changeInitialPassword({
     required String currentPassword,
     required String newPassword,
   }) {
     changePasswordCalls++;
-    return Future.value(_result(null));
+    if (changePasswordCompleter != null) {
+      return changePasswordCompleter!.future;
+    }
+    return Future.value(_result<void>(null));
+  }
+
+  @override
+  FutureEither<AppUser> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    voluntaryChangeCalls++;
+    if (voluntaryChangeCompleter != null) {
+      return voluntaryChangeCompleter!.future;
+    }
+    return Future.value(_result(user));
   }
 
   @override

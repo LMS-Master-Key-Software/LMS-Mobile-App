@@ -5,10 +5,12 @@ import 'app_config.dart';
 
 /// Which backend features the Laravel API actually serves today.
 ///
-/// Delivered: auth (login / logout / initial-password / me), the learning tree
-/// (`/v1/my-levels`, `/v1/levels/{id}`, `/v1/modules/{id}`,
-/// `/v1/lectures/{id}`) and lecture resources
-/// (`/v1/resources/{id}/download`).
+/// Delivered (18 endpoints): auth (login / logout / initial-password / me),
+/// the learning tree (`/v1/my-levels`, `/v1/levels/{id}`,
+/// `/v1/levels/{id}/start`, `/v1/levels/{id}/progress`, `/v1/modules/{id}`,
+/// `/v1/lectures/{id}`), lecture resources (`/v1/resources/{id}/download`)
+/// and the full assessment attempt lifecycle (`/v1/assessments/{id}`,
+/// `/v1/assessments/{id}/attempts`, and the five `/v1/attempts/{id}` calls).
 ///
 /// Everything else still runs on fixtures. Those entry points stay available
 /// in debug so the screens can be reviewed, and are hidden in release so mock
@@ -33,4 +35,12 @@ abstract final class DeliveredFeatures {
   /// The profile update endpoint is not delivered, so profile completion must
   /// never block the candidate in real mode.
   static bool get profileCompletionBlocks => !usingRealApi;
+
+  /// Whether candidate verification state may gate content.
+  ///
+  /// `/v1/candidate/profile` and `/v1/candidate/entitlements` are not
+  /// delivered, so `CandidateCubit` can never reach `approved` against the
+  /// real API. Gating on it would lock every tab behind a 404. The account
+  /// gate that actually works is `AuthGate`, which reads `GET /v1/me`.
+  static bool get candidateStateBlocks => !usingRealApi;
 }

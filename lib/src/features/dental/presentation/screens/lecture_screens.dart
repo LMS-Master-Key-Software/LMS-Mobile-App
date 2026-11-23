@@ -3,11 +3,12 @@ import 'package:cources/src/imports/imports.dart';
 import '../../../auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/learning/presentation/widgets/medical_ui.dart';
 import '../../../../config/delivered_features.dart';
-import '../../../../services/api/api_dto.dart';
 import '../../domain/dental_catalog.dart';
 import '../bloc/candidate_cubit.dart';
-import '../bloc/candidate_api_cubit.dart';
+import '../bloc/lecture_details_cubit.dart';
 import '../widgets/dental_access_gate.dart';
+import '../../../../services/api/academy_dto.dart';
+import 'academy_shared.dart';
 import '../../../../services/api/api_runtime.dart';
 import 'package:video_player/video_player.dart';
 import '../../../../services/protected_content_service.dart';
@@ -15,6 +16,7 @@ import '../../../../services/fullscreen_presentation_service.dart';
 import '../../domain/lecture_progress_coordinator.dart';
 import '../../data/datasources/secure_lecture_progress_store.dart';
 import '../../domain/lecture_video.dart';
+import '../../domain/repositories/academy_repositories.dart';
 import '../widgets/lecture_youtube_player.dart';
 import '../youtube_iframe_controller.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
@@ -23,14 +25,27 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 const bool lectureProgressTrackingEnabled = false;
 
 class DentalLectureScreen extends StatelessWidget {
-  const DentalLectureScreen(
-      {super.key, required this.moduleId, required this.lectureId});
+  const DentalLectureScreen({
+    super.key,
+    required this.moduleId,
+    required this.lectureId,
+    this.levelId,
+  });
   final String moduleId;
   final String lectureId;
+
+  /// Carried from the level tree so a lecture quiz can reach the completion
+  /// re-check. The lecture payload does not name its level.
+  final String? levelId;
+
   @override
   Widget build(BuildContext context) {
     if (AppConfig.apiRuntime.mode == ApiRuntimeMode.real) {
-      return _RemoteDentalLecture(moduleId: moduleId, lectureId: lectureId);
+      return _RemoteDentalLecture(
+        moduleId: moduleId,
+        lectureId: lectureId,
+        levelId: levelId,
+      );
     }
     final module = DentalCatalog.module(moduleId);
     final lecture = DentalCatalog.lecture(moduleId, lectureId);
@@ -59,16 +74,6 @@ class DentalLectureScreen extends StatelessWidget {
           AppButton(
               label: 'dental.openPlayer'.tr(),
               onPressed: () => context.pushNamed('dentalPlayer',
-                  pathParameters: {'module': moduleId, 'lecture': lectureId})),
-          AppButton(
-              label: 'dental.lectureQuiz'.tr(),
-              variant: ButtonVariant.outline,
-              onPressed: () => context.pushNamed('dentalQuiz',
-                  pathParameters: {'module': moduleId, 'lecture': lectureId})),
-          AppButton(
-              label: 'dental.lectureAsk'.tr(),
-              variant: ButtonVariant.outline,
-              onPressed: () => context.pushNamed('dentalAsk',
                   pathParameters: {'module': moduleId, 'lecture': lectureId})),
           MedicalPanel(
               child: AppListTile(
@@ -220,9 +225,6 @@ class _DentalPlayerScreenState extends State<DentalPlayerScreen>
               Text(lecture.title, style: context.textTheme.titleLarge),
               Text('dental.noStreaming'.tr(),
                   style: context.textTheme.bodySmall),
-              TextButton(
-                  onPressed: () => context.pushNamed('contentProtection'),
-                  child: Text('dental.protectedContent'.tr())),
               if (resumePrompt)
                 MedicalPanel(
                     child: Column(children: [
@@ -372,26 +374,35 @@ class _DentalPlayerScreenState extends State<DentalPlayerScreen>
 }
 
 class _RemoteDentalLecture extends StatefulWidget {
-  const _RemoteDentalLecture({required this.moduleId, required this.lectureId});
+  const _RemoteDentalLecture({
+    required this.moduleId,
+    required this.lectureId,
+    this.levelId,
+  });
   final String moduleId;
   final String lectureId;
+  final String? levelId;
 
   @override
   State<_RemoteDentalLecture> createState() => _RemoteDentalLectureState();
 }
 
+/// `GET /v1/lectures/{lecture}` — the delivered lecture endpoint.
+///
+/// The endpoint is keyed by the lecture alone. The module id stays in the
+/// route only because the player and attachment screens still address content
+/// by both ids.
 class _RemoteDentalLectureState extends State<_RemoteDentalLecture> {
   @override
   void initState() {
     super.initState();
     unawaited(ProtectedContentService.acquire());
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context
-            .read<CandidateApiCubit>()
-            .loadLecture(widget.moduleId, widget.lectureId);
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  void _load() {
+    if (!mounted) return;
+    unawaited(context.read<LectureDetailsCubit>().load(widget.lectureId));
   }
 
   @override
@@ -402,85 +413,227 @@ class _RemoteDentalLectureState extends State<_RemoteDentalLecture> {
 
   @override
   Widget build(BuildContext context) {
-    final request = context.watch<CandidateApiCubit>().state.lectureDetails[
-        CandidateApiCubit.lectureKey(widget.moduleId, widget.lectureId)];
-    return MedicalScreen(title: 'dental.lecture'.tr(), children: [
-      switch (request) {
-        null ||
-        RequestInitial() ||
-        RequestLoading() =>
-          const MedicalListSkeleton(items: 3),
-        RequestFailure(:final failure) => _RemoteLectureError(
-            failure: failure,
-            retry: () => context
-                .read<CandidateApiCubit>()
-                .loadLecture(widget.moduleId, widget.lectureId),
+    final cubit = context.watch<LectureDetailsCubit>();
+    final state = cubit.state.lecture;
+
+    if (state case RequestFailure(:final failure)
+        when isFullScreenFailure(failure)) {
+      return MedicalScreen(title: 'dental.lecture'.tr(), children: [
+        ApiFailureView(
+          failure: failure,
+          action: AppButton(
+            label: 'mvp.contact_support'.tr(),
+            variant: ButtonVariant.outline,
+            onPressed: () => context.push(AppRoutes.contactSupport),
           ),
-        RequestSuccess(:final data) => Column(children: [
-            MedicalPanel(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  MedicalHeading(data.title),
-                  Text(
-                      '${(data.durationSeconds / 60).ceil()} ${'mvp.minutes'.tr()}'),
-                ])),
-            AppButton(
-                label: 'dental.openPlayer'.tr(),
-                onPressed: data.hasVideo == false
-                    ? null
-                    : () => context.pushNamed('dentalPlayer', pathParameters: {
-                          'module': widget.moduleId,
-                          'lecture': data.id,
-                        })),
-            if (data.hasVideo == false)
-              MedicalEmpty(
-                  icon: Icons.videocam_off_outlined,
-                  title: 'dental.videoUnavailable'.tr(),
-                  message: 'dental.noVideoAttached'.tr()),
-            if (data.hasQuiz ?? false)
-              AppButton(
-                  label: 'dental.lectureQuiz'.tr(),
-                  variant: ButtonVariant.outline,
-                  onPressed: () => data.quizAssessmentId == null
-                      ? context.pushNamed('dentalQuiz', pathParameters: {
-                          'module': widget.moduleId,
-                          'lecture': data.id,
-                        })
-                      : context
-                          .pushNamed('candidateAssessment', pathParameters: {
-                          'assessment': data.quizAssessmentId!,
-                        })),
-            AppButton(
-                label: 'dental.lectureAsk'.tr(),
-                variant: ButtonVariant.outline,
-                onPressed: () =>
-                    context.pushNamed('dentalAsk', pathParameters: {
-                      'module': widget.moduleId,
-                      'lecture': data.id,
-                    })),
-            AppButton(
-                label: 'dental.attachments'.tr(),
-                variant: ButtonVariant.outline,
-                onPressed: () =>
-                    context.pushNamed('lectureAttachments', pathParameters: {
-                      'module': widget.moduleId,
-                      'lecture': data.id,
-                    })),
-            // Comments are not delivered by the API yet; the mock-backed
-            // screen stays reachable in debug only.
-            if (DeliveredFeatures.undeliveredVisible)
-              AppButton(
-                  label: 'dental.comments'.tr(),
-                  variant: ButtonVariant.outline,
-                  onPressed: () =>
-                      context.pushNamed('lectureComments', pathParameters: {
-                        'module': widget.moduleId,
-                        'lecture': data.id,
-                      })),
-          ]),
+        ),
+      ]);
+    }
+
+    return MedicalScreen(
+      title: switch (state) {
+        RequestSuccess(:final data) => data.title,
+        _ => 'dental.lecture'.tr(),
       },
-    ]);
+      onRefresh: () async => _load(),
+      children: [
+        switch (state) {
+          RequestInitial() || RequestLoading() =>
+            const MedicalListSkeleton(items: 3),
+          RequestFailure(:final failure) => _RemoteLectureError(
+              failure: failure,
+              retry: _load,
+            ),
+          RequestSuccess(:final data) => _LectureBody(
+              lecture: data,
+              moduleId: widget.moduleId,
+              levelId: widget.levelId,
+              openingResourceId: cubit.state.openingResourceId,
+            ),
+        },
+      ],
+    );
+  }
+}
+
+class _LectureBody extends StatelessWidget {
+  const _LectureBody({
+    required this.lecture,
+    required this.moduleId,
+    this.levelId,
+    this.openingResourceId,
+  });
+
+  final LectureSummaryDto lecture;
+  final String moduleId;
+  final String? levelId;
+
+  /// The resource currently being exchanged for a signed URL.
+  final String? openingResourceId;
+
+  @override
+  Widget build(BuildContext context) {
+    if (lecture.locked) {
+      return MedicalPanel(child: LockChip(reason: lecture.lockReason));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MedicalPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MedicalHeading(lecture.title),
+              Text('${(lecture.durationSeconds / 60).ceil()} '
+                  '${'mvp.minutes'.tr()}'),
+              if (lecture.completed)
+                Text(
+                  'dental.completed'.tr(),
+                  style: context.textTheme.bodySmall
+                      ?.copyWith(color: context.appColors.success),
+                ),
+            ],
+          ),
+        ),
+        AppButton(
+          label: 'dental.openPlayer'.tr(),
+          onPressed: lecture.hasVideo == false
+              ? null
+              : () => context.pushNamed('dentalPlayer', pathParameters: {
+                    'module': moduleId,
+                    'lecture': lecture.id,
+                  }),
+        ),
+        if (lecture.hasVideo == false)
+          MedicalEmpty(
+            icon: Icons.videocam_off_outlined,
+            title: 'dental.videoUnavailable'.tr(),
+            message: 'dental.noVideoAttached'.tr(),
+          ),
+        // The lecture quiz is a delivered assessment, opened by its id.
+        if (lecture.hasQuiz && lecture.quizAssessmentId != null)
+          AppButton(
+            key: const Key('lecture-quiz'),
+            label: 'dental.quizForLecture'.tr(args: <String>[lecture.title]),
+            variant: ButtonVariant.outline,
+            onPressed: () => context.pushNamed(
+              'candidateAssessment',
+              pathParameters: {'assessment': lecture.quizAssessmentId!},
+              queryParameters: levelId == null || levelId!.isEmpty
+                  ? const {}
+                  : {'level': levelId!},
+            ),
+          ),
+        // `GET /v1/resources/{resource}/download` — one signed URL per file,
+        // fetched on tap because the link is short lived.
+        if (lecture.resources.isNotEmpty) ...[
+          SizedBox(height: AppSpacing.sm),
+          MedicalHeading('dental.resources'.tr()),
+          for (final resource in lecture.resources)
+            _ResourceRow(
+              resource: resource,
+              busy: openingResourceId == resource.id,
+              anyBusy: openingResourceId != null,
+            ),
+        ],
+        if (lecture.attachmentsCount > 0)
+          AppButton(
+            label: 'dental.attachments'.tr(),
+            variant: ButtonVariant.outline,
+            onPressed: () =>
+                context.pushNamed('lectureAttachments', pathParameters: {
+              'module': moduleId,
+              'lecture': lecture.id,
+            }),
+          ),
+        // Comments are not delivered by the API yet; the mock-backed screen
+        // stays reachable in debug only.
+        if (DeliveredFeatures.undeliveredVisible)
+          AppButton(
+            label: 'dental.comments'.tr(),
+            variant: ButtonVariant.outline,
+            onPressed: () =>
+                context.pushNamed('lectureComments', pathParameters: {
+              'module': moduleId,
+              'lecture': lecture.id,
+            }),
+          ),
+      ],
+    );
+  }
+}
+
+/// One downloadable file. Tapping it exchanges the id for a signed URL and
+/// hands that to the system browser; a refusal is shown, never swallowed.
+class _ResourceRow extends StatelessWidget {
+  const _ResourceRow({
+    required this.resource,
+    required this.busy,
+    required this.anyBusy,
+  });
+
+  final LectureResourceDto resource;
+  final bool busy;
+  final bool anyBusy;
+
+  static String? _size(int? bytes) {
+    if (bytes == null || bytes <= 0) return null;
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final cubit = context.read<LectureDetailsCubit>();
+    final url = await cubit.openResource(resource.id);
+    if (!context.mounted) return;
+    if (url == null) {
+      final failure = cubit.state.resourceFailure;
+      showGlobalToast(
+        message: failure == null
+            ? 'dental.resourceUnavailable'.tr()
+            : apiFailureCopy(failure).message,
+        status: 'error',
+      );
+      return;
+    }
+    final launched = await UrlLauncherService.instance.launch(url.toString());
+    if (!context.mounted) return;
+    if (launched.isLeft()) {
+      showGlobalToast(
+        message: 'dental.resourceUnavailable'.tr(),
+        status: 'error',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = _size(resource.sizeBytes);
+    return Padding(
+      padding: EdgeInsets.only(bottom: AppSpacing.sm),
+      child: MedicalPanel(
+        child: AppListTile(
+          key: Key('resource-${resource.id}'),
+          title: resource.title,
+          subtitle: size,
+          leading: Icon(
+            resource.isPdf
+                ? Icons.picture_as_pdf_outlined
+                : Icons.insert_drive_file_outlined,
+            color: context.colors.primary,
+          ),
+          trailing: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.download_outlined),
+          onTap: anyBusy ? null : () => unawaited(_open(context)),
+        ),
+      ),
+    );
   }
 }
 
@@ -530,9 +683,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
   YoutubePlayerController? _youtubeController;
   StreamSubscription<YoutubeVideoState>? _youtubePositionSubscription;
   StreamSubscription<YoutubePlayerValue>? _youtubeValueSubscription;
-  Timer? _expiryTimer;
   bool _initializing = true;
-  bool _expired = false;
   bool _completed = false;
   bool _completionRequested = false;
   bool _authorizing = false;
@@ -552,19 +703,31 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
   Future<void> _protectionSetup = Future<void>.value();
   Failure? _playerFailure;
   Failure? _progressFailure;
-  late final CandidateApiCubit _api;
+  late final LearningCatalogRepository _catalog;
   late final String? _accountId;
   late final LectureProgressCoordinator _progressCoordinator;
   final InternetConnection _connection = InternetConnection();
-  CancelToken? _authorizationCancel;
-  CancelToken? _lecturesCancel;
-  CancelToken? _lectureCancel;
-  CancelToken? _progressReadCancel;
   StreamSubscription<bool>? _captureSubscription;
   StreamSubscription<InternetStatus>? _networkSubscription;
 
-  String get _key =>
-      CandidateApiCubit.lectureKey(widget.courseId, widget.lectureId);
+  /// The lecture as `GET /v1/lectures/{lecture}` returned it. It carries the
+  /// video itself — there is no separate authorization call.
+  LectureSummaryDto? _lecture;
+
+  /// The owning module, from `GET /v1/modules/{module}`. Supplies the player
+  /// subtitle and the previous/next lecture list.
+  ModuleDto? _module;
+
+  /// Invalidates in-flight loads when the widget moves on. The learning
+  /// endpoints take no cancel token, so completion is checked instead.
+  int _loadGeneration = 0;
+
+  /// The server sends no completion policy with a lecture, so automatic
+  /// completion is never requested and seeking is always allowed. Populate
+  /// this if the API ever starts sending one.
+  final LectureCompletionPolicy? _completionPolicy = null;
+
+  List<LectureSummaryDto> get _siblings => _module?.lectures ?? const [];
 
   /// Signed-in account id, from the Laravel session.
   String? _currentAccountId() {
@@ -575,7 +738,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
   @override
   void initState() {
     super.initState();
-    _api = context.read<CandidateApiCubit>();
+    _catalog = context.read<LearningCatalogRepository>();
     _accountId = context.read<SessionBloc>().state.userOrNull?.id;
     _progressCoordinator = LectureProgressCoordinator(
       persist: _persistProgressToServer,
@@ -599,7 +762,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       lectureId: widget.lectureId,
     );
     _protectionSetup = ProtectedContentService.acquire();
-    unawaited(_api.loadCourse(widget.courseId));
+    unawaited(_loadModule());
     _networkSubscription = _connection.onStatusChange.listen(
       _onNetworkStatusChanged,
       onError: (Object error, StackTrace stackTrace) {
@@ -612,8 +775,6 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       },
     );
     unawaited(_checkNetwork());
-    _lecturesCancel = CancelToken();
-    unawaited(_api.loadLectures(widget.courseId, cancelToken: _lecturesCancel));
     // Fullscreen system presentation is applied per source: the HLS route uses
     // FullscreenPresentationService, YouTube uses its own overlay fullscreen.
     if (ProtectedContentService.supportsCaptureMonitoring) {
@@ -725,21 +886,38 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     }
   }
 
+  /// Loads the owning module for the subtitle and the lecture list.
+  ///
+  /// `GET /v1/modules/{module}` is a delivered endpoint and already nests its
+  /// lectures, so no separate lecture-list call is needed. A failure here is
+  /// not fatal: it only costs the title and the prev/next buttons.
+  Future<void> _loadModule() async {
+    final generation = _loadGeneration;
+    final result = await _catalog.module(widget.courseId);
+    if (!mounted || generation != _loadGeneration) return;
+    result.match((_) {}, (module) => setState(() => _module = module));
+  }
+
   Future<void> _authorize() async {
     if (!mounted || _authorizing) return;
     _authorizing = true;
     try {
-      await _authorizePlayback();
+      await _loadVideo();
     } finally {
       _authorizing = false;
     }
   }
 
-  Future<void> _authorizePlayback() async {
+  /// Reads the lecture and plays the video it carries.
+  ///
+  /// The API has no playback-authorization endpoint: `GET /v1/lectures/{id}`
+  /// returns the video (a YouTube id or a media URL) with the lecture, so one
+  /// call is the whole flow.
+  Future<void> _loadVideo() async {
     if (!mounted) return;
+    final generation = ++_loadGeneration;
     setState(() {
       _initializing = true;
-      _expired = false;
       _completed = false;
       _completionRequested = false;
       _watchedSeconds = 0;
@@ -748,7 +926,6 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       _missingVideo = false;
     });
     await _progressCoordinator.restorePending();
-    _expiryTimer?.cancel();
     final previous = _controller;
     _controller = null;
     if (previous != null) {
@@ -756,99 +933,48 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       await _disposeController(previous);
     }
     await _disposeYoutubePlayer();
-    if (!mounted) return;
-    _lectureCancel?.cancel('Lecture metadata request superseded');
-    final lectureCancel = CancelToken();
-    _lectureCancel = lectureCancel;
-    await _api.loadLecture(widget.courseId, widget.lectureId,
-        cancelToken: lectureCancel);
-    if (!mounted || lectureCancel.isCancelled) return;
-    final lectureRequest = _api.state.lectureDetails[_key];
-    if (lectureRequest case RequestFailure(:final failure)) {
+    if (!mounted || generation != _loadGeneration) return;
+
+    final result = await _catalog.lecture(widget.lectureId);
+    if (!mounted || generation != _loadGeneration) return;
+
+    final failure = result.getLeft().toNullable();
+    if (failure != null) {
       setState(() {
         _playerFailure = failure;
         _initializing = false;
       });
       return;
     }
-    if (lectureRequest case RequestSuccess(:final data)
-        when data.hasVideo == false) {
+
+    final lecture = result.getRight().toNullable()!;
+    setState(() => _lecture = lecture);
+
+    final source = lecture.video;
+    if (source == null) {
       setState(() {
         _missingVideo = true;
         _initializing = false;
       });
       return;
     }
-    _authorizationCancel?.cancel('Playback authorization superseded');
-    final authorizationCancel = CancelToken();
-    _authorizationCancel = authorizationCancel;
-    await _api.authorizePlayback(widget.courseId, widget.lectureId,
-        cancelToken: authorizationCancel);
-    if (!mounted || authorizationCancel.isCancelled) return;
-    final request = _api.state.playback[_key];
-    if (request case RequestFailure(:final failure)) {
-      setState(() {
-        _playerFailure = failure;
-        _initializing = false;
-      });
-      return;
-    }
-    if (request is! RequestSuccess<LecturePlaybackAuthorization>) {
-      setState(() {
-        _playerFailure =
-            const ServerFailure('Playback authorization is unavailable.');
-        _initializing = false;
-      });
-      return;
-    }
-    final authorization = request.data;
-    if (!authorization.expiresAt.isAfter(DateTime.now())) {
-      setState(() {
-        _expired = true;
-        _initializing = false;
-      });
-      return;
-    }
-    _progressReadCancel?.cancel('Progress read superseded');
-    final progressReadCancel = CancelToken();
-    _progressReadCancel = progressReadCancel;
-    await _api.loadProgress(widget.courseId, widget.lectureId,
-        cancelToken: progressReadCancel);
-    if (!mounted || progressReadCancel.isCancelled) return;
-    final progress = _api.state.progress[_key];
-    var resumeSeconds = authorization.resumeSeconds;
-    if (progress case RequestSuccess(:final data)) {
-      resumeSeconds = data.positionSeconds;
-      _completed = data.completed;
-      _watchedSeconds = data.watchedSeconds ?? 0;
-      await _progressCoordinator.reconcile(
-        serverPositionSeconds: data.positionSeconds,
-        serverWatchedSeconds: data.watchedSeconds,
-        serverCompleted: data.completed,
-        serverUpdatedAt: data.updatedAt,
-      );
-      final pending = _progressCoordinator.pendingSample;
-      if (pending != null && pending.positionSeconds > resumeSeconds) {
-        resumeSeconds = pending.positionSeconds;
-      }
-      if (_progressCoordinator.hasPending && _networkAvailable) {
-        unawaited(_progressCoordinator.flushPending());
-      }
-    } else if (progress case RequestFailure(:final failure)) {
-      _progressFailure = failure;
-    }
-    await _initializeAuthorizedSource(authorization, resumeSeconds);
+
+    // Resume comes from the local outbox only: the API serves no lecture
+    // progress endpoint, and watch tracking is off for this release.
+    final pending = _progressCoordinator.pendingSample;
+    final resumeSeconds = pending?.positionSeconds ?? 0;
+    await _initializeSource(source, resumeSeconds);
   }
 
-  Future<void> _initializeAuthorizedSource(
-    LecturePlaybackAuthorization authorization,
+  Future<void> _initializeSource(
+    VideoPlaybackSource source,
     int resumeSeconds,
   ) async {
-    switch (authorization.source) {
+    switch (source) {
       case ProtectedHlsVideoSource(:final manifestUri):
-        await _initializeHls(manifestUri, authorization, resumeSeconds);
+        await _initializeHls(manifestUri, resumeSeconds);
       case YouTubeVideoSource(:final videoId):
-        await _initializeYouTube(videoId, authorization, resumeSeconds);
+        await _initializeYouTube(videoId, resumeSeconds);
       case MockVideoSource():
         if (mounted) {
           setState(() {
@@ -860,11 +986,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     }
   }
 
-  Future<void> _initializeHls(
-    Uri manifestUri,
-    LecturePlaybackAuthorization authorization,
-    int resumeSeconds,
-  ) async {
+  Future<void> _initializeHls(Uri manifestUri, int resumeSeconds) async {
     VideoPlayerController? pendingController;
     try {
       final controller = VideoPlayerController.networkUrl(manifestUri);
@@ -889,7 +1011,6 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       pendingController = null;
       if (widget.fullscreen) _screenConfiguration = _configureFullscreen();
       _lastPositionSeconds = controller.value.position.inSeconds;
-      _startExpiryTimer(authorization.expiresAt);
     } catch (_) {
       if (pendingController != null) {
         await _disposeController(pendingController);
@@ -904,11 +1025,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     }
   }
 
-  Future<void> _initializeYouTube(
-    String videoId,
-    LecturePlaybackAuthorization authorization,
-    int resumeSeconds,
-  ) async {
+  Future<void> _initializeYouTube(String videoId, int resumeSeconds) async {
     // Lectures are hosted as unlisted YouTube videos, so an authorized
     // YouTube source is production content. It must not be gated behind the
     // `YOUTUBE_DEMO_ENABLED` debug flag, which is only for the demo screen.
@@ -931,7 +1048,6 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
         return;
       }
       setState(() => _initializing = false);
-      _startExpiryTimer(authorization.expiresAt);
     } on FormatException {
       if (mounted) {
         setState(() {
@@ -980,37 +1096,13 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     }
     if (value.playerState == PlayerState.ended && !_completionRequested) {
       final durationSeconds = value.metaData.duration.inSeconds;
-      final policy = switch (_api.state.playback[_key]) {
-        RequestSuccess(:final data) => data.completionPolicy,
-        _ => null,
-      };
+      final policy = _completionPolicy;
       final canRequestCompletion = policy != null &&
           durationSeconds > 0 &&
           _watchedSeconds / durationSeconds >= policy.minimumWatchedRatio;
       _completionRequested = canRequestCompletion;
       unawaited(_saveProgress(completed: canRequestCompletion, flush: true));
     }
-  }
-
-  void _startExpiryTimer(DateTime expiresAt) {
-    _expiryTimer?.cancel();
-    final remaining = expiresAt.difference(DateTime.now());
-    _expiryTimer = Timer(
-      remaining.isNegative ? Duration.zero : remaining,
-      () => unawaited(_expirePlayback()),
-    );
-  }
-
-  Future<void> _expirePlayback() async {
-    await _saveProgress(flush: true);
-    final controller = _controller;
-    if (controller != null && controller.value.isInitialized) {
-      _detachControllerListener(controller);
-      _controller = null;
-      await _disposeController(controller);
-    }
-    await _disposeYoutubePlayer();
-    if (mounted) setState(() => _expired = true);
   }
 
   void _attachControllerListener(VideoPlayerController controller) {
@@ -1043,10 +1135,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       if (delta > 0 && delta <= 3) _watchedSeconds += delta;
     }
     _lastPositionSeconds = positionSeconds;
-    final completionPolicy = switch (_api.state.playback[_key]) {
-      RequestSuccess(:final data) => data.completionPolicy,
-      _ => null,
-    };
+    final completionPolicy = _completionPolicy;
     final durationSeconds = value.duration.inSeconds;
     final mayRequestCompletion = completionPolicy != null &&
         durationSeconds > 0 &&
@@ -1089,6 +1178,9 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     if (flush) await _progressCoordinator.flushPending();
   }
 
+  /// Watch progress has no endpoint on this API, and tracking is off for this
+  /// release (see [lectureProgressTrackingEnabled]). Samples stay in the local
+  /// outbox so a resume point survives within the device; nothing is sent.
   Future<void> _persistProgressToServer(
     int positionSeconds, {
     required int watchedSeconds,
@@ -1098,28 +1190,6 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     if (_currentAccountId() != _accountId) {
       throw const RequestCancelledFailure(
           'Playback progress belongs to a different account.');
-    }
-    await _api.saveProgress(
-      widget.courseId,
-      widget.lectureId,
-      positionSeconds: positionSeconds,
-      watchedSeconds: watchedSeconds,
-      completed: completed,
-    );
-    final request = _api.state.progress[_key];
-    switch (request) {
-      case RequestSuccess<ApiLectureProgressDto>(:final data):
-        if (mounted) {
-          setState(() {
-            _completed = data.completed;
-            _progressFailure = null;
-          });
-        }
-      case RequestFailure<ApiLectureProgressDto>(:final failure):
-        throw failure;
-      default:
-        throw const ServerFailure(
-            'The server did not confirm lecture progress.');
     }
   }
 
@@ -1176,9 +1246,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
       }
       await _disposeYoutubePlayer();
       if (!mounted) return;
-      _authorizationCancel?.cancel('Lecture changed');
-      _lectureCancel?.cancel('Lecture changed');
-      _progressReadCancel?.cancel('Lecture changed');
+      _loadGeneration++;
       context.pushReplacementNamed(
         widget.fullscreen ? 'dentalPlayerFullscreen' : 'dentalPlayer',
         pathParameters: {
@@ -1194,7 +1262,7 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
   Future<void> _navigateToCurriculum() async {
     await _saveProgress(flush: true);
     if (!mounted) return;
-    _authorizationCancel?.cancel('Left lecture player');
+    _loadGeneration++;
     final controller = _controller;
     _controller = null;
     if (controller != null) {
@@ -1236,41 +1304,18 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<CandidateApiCubit>().state;
-    final authorization = state.playback[_key];
-    final progressRequest = state.progress[_key];
-    final lectureDetailRequest = state.lectureDetails[_key];
-    final courseRequest = state.courses[widget.courseId];
-    final lecturesRequest = state.lectures[widget.courseId];
-    final lectures = switch (lecturesRequest) {
-      RequestSuccess(:final data) => data.items,
-      _ => const <ApiLectureDto>[],
-    };
+    final lectures = _siblings;
     final currentIndex =
         lectures.indexWhere((lecture) => lecture.id == widget.lectureId);
-    final auth = switch (authorization) {
-      RequestSuccess(:final data) => data,
-      _ => null,
-    };
-    final lecture = switch (lectureDetailRequest) {
-      RequestSuccess(:final data) => data,
-      _ => null,
-    };
-    final course = switch (courseRequest) {
-      RequestSuccess(:final data) => data,
-      _ => null,
-    };
-    final allowSeeking = auth?.completionPolicy?.allowSeeking ?? true;
-    final isYoutubePlayback = auth?.source is YouTubeVideoSource;
+    final lecture = _lecture;
+    final module = _module;
+    final source = lecture?.video;
+    final allowSeeking = _completionPolicy?.allowSeeking ?? true;
+    final isYoutubePlayback = source is YouTubeVideoSource;
     return PopScope(
       canPop: !widget.fullscreen,
       onPopInvokedWithResult: (didPop, _) => _handleFullscreenBack(didPop),
-      child: BlocListener<CandidateApiCubit, CandidateApiState>(
-        listenWhen: (_, current) =>
-            (_controller != null || _youtubeController != null) &&
-            !current.playback.containsKey(_key),
-        listener: (_, __) => unawaited(_revokePlayback()),
-        child: Stack(
+      child: Stack(
           fit: StackFit.expand,
           children: [
             MedicalScreen(
@@ -1281,10 +1326,10 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
               children: [
                 if (lecture != null) ...[
                   Text(lecture.title, style: context.textTheme.titleLarge),
-                  if (course != null || lecture.durationSeconds > 0)
+                  if (module != null || lecture.durationSeconds > 0)
                     Text(
                       [
-                        if (course != null) course.title,
+                        if (module != null) module.title,
                         if (lecture.durationSeconds > 0)
                           _formatDuration(
                             Duration(seconds: lecture.durationSeconds),
@@ -1292,8 +1337,6 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                       ].join(' · '),
                       style: context.textTheme.bodySmall,
                     ),
-                  if (lecture.chapterTitle?.isNotEmpty ?? false)
-                    Text(lecture.chapterTitle!),
                 ],
                 if (_missingVideo)
                   MedicalEmpty(
@@ -1301,12 +1344,9 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                     title: 'dental.videoUnavailable'.tr(),
                     message: 'dental.noVideoAttached'.tr(),
                   )
-                else if (_initializing ||
-                    authorization == null ||
-                    authorization is RequestInitial ||
-                    authorization is RequestLoading)
+                else if (_initializing)
                   const MedicalVideoSkeleton()
-                else if (_expired || _playerFailure is AccessExpiredFailure)
+                else if (_playerFailure is AccessExpiredFailure)
                   MedicalEmpty(
                     icon: Icons.lock_clock_outlined,
                     title: 'dental.accessExpired'.tr(),
@@ -1317,10 +1357,10 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                 else if (_playerFailure != null)
                   _RemoteLectureError(
                       failure: _playerFailure!, retry: _authorize)
-                else if (auth == null)
+                else if (source == null)
                   const MedicalVideoSkeleton()
                 else ...[
-                  if (auth.source case YouTubeVideoSource(:final videoId))
+                  if (source case YouTubeVideoSource(:final videoId))
                     if (_youtubeController case final youtube?)
                       LectureYoutubePlayer(
                         controller: youtube,
@@ -1447,11 +1487,6 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                     ),
                   ]),
                   AppButton(
-                    label: 'dental.lectureQuiz'.tr(),
-                    variant: ButtonVariant.outline,
-                    onPressed: () => _openRelated('dentalQuiz'),
-                  ),
-                  AppButton(
                     label: 'dental.lectureAsk'.tr(),
                     variant: ButtonVariant.outline,
                     onPressed: () => _openRelated('dentalAsk'),
@@ -1464,16 +1499,12 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
                   if (lectureProgressTrackingEnabled && _completed)
                     Text('dental.completed'.tr()),
                   if (!_networkAvailable) Text('dental.connectionError'.tr()),
-                  if (lectureProgressTrackingEnabled &&
-                      progressRequest is RequestSuccess)
-                    Text('dental.progressSaved'.tr()),
                 ],
               ],
             ),
             if ((_screenCaptured || _lifecycleBlocked) && !isYoutubePlayback)
               const ColoredBox(color: Colors.black),
           ],
-        ),
       ),
     );
   }
@@ -1495,30 +1526,8 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     });
   }
 
-  Future<void> _revokePlayback() async {
-    _expiryTimer?.cancel();
-    final controller = _controller;
-    _controller = null;
-    if (controller != null) {
-      _detachControllerListener(controller);
-      await _disposeController(controller);
-    }
-    await _disposeYoutubePlayer();
-    if (mounted) {
-      setState(() {
-        _expired = true;
-        _playerFailure =
-            const UnauthorizedFailure('Playback authorization was cleared.');
-      });
-    }
-  }
-
   Future<void> _seek(VideoPlayerController controller, int deltaSeconds) async {
-    final policy = switch (_api.state.playback[_key]) {
-      RequestSuccess(:final data) => data.completionPolicy,
-      _ => null,
-    };
-    if (policy?.allowSeeking == false) return;
+    if (_completionPolicy?.allowSeeking == false) return;
     final next = (controller.value.position.inSeconds + deltaSeconds)
         .clamp(0, (controller.value.duration.inSeconds - 1).clamp(0, 1 << 30));
     await controller.seekTo(Duration(seconds: next));
@@ -1544,16 +1553,11 @@ class _RemoteDentalPlayerState extends State<_RemoteDentalPlayer>
     unawaited(_captureSubscription?.cancel());
     unawaited(_networkSubscription?.cancel());
     unawaited(ProtectedContentService.release());
-    _authorizationCancel?.cancel('Lecture player disposed');
-    _lecturesCancel?.cancel('Lecture player disposed');
-    _lectureCancel?.cancel('Lecture player disposed');
-    _progressReadCancel?.cancel('Lecture player disposed');
-    _expiryTimer?.cancel();
+    _loadGeneration++;
     unawaited(_saveProgress(flush: true));
     unawaited(_progressCoordinator.flushPending());
     unawaited(_progressCoordinator.close());
     unawaited(_restoreFullscreenConfiguration());
-    _api.clearPlaybackAuthorization(widget.courseId, widget.lectureId);
     final controller = _controller;
     if (controller != null) {
       _detachControllerListener(controller);

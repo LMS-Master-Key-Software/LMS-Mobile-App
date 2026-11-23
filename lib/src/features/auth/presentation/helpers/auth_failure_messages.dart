@@ -9,6 +9,15 @@ import 'package:cources/src/utils/failure.dart';
 /// errors never leak Dio/URL/stack details into the UI.
 String authFailureMessage(Failure failure, AuthOperation operation) {
   return switch (failure) {
+    // Code-driven failures carry the backend's own actionable wording. These
+    // also trigger a dedicated destination; see `handleApiFailure`.
+    AccountSuspendedFailure(:final message) ||
+    DeviceResetRequiredFailure(:final message) ||
+    LevelNotAvailableFailure(:final message) ||
+    LevelAccessDeniedFailure(:final message) ||
+    ContentNotAvailableFailure(:final message) ||
+    AssessmentNotAvailableFailure(:final message) =>
+      message.trim().isEmpty ? 'auth.error_generic'.tr() : message.trim(),
     AccessExpiredFailure() => 'auth.error_generic'.tr(),
     NetworkFailure() => 'auth.error_network'.tr(),
     TimeoutFailure() => 'auth.error_timeout'.tr(),
@@ -37,6 +46,7 @@ String authFailureMessage(Failure failure, AuthOperation operation) {
       message.trim().isEmpty ? 'auth.error_validation'.tr() : message.trim(),
     ServerFailure() => 'auth.error_server'.tr(),
     BackendUnavailableFailure() => 'auth.error_server'.tr(),
+    FeatureNotSupportedFailure() => 'auth.error_generic'.tr(),
     RequestCancelledFailure() => 'auth.error_generic'.tr(),
     CacheFailure() => 'auth.error_generic'.tr(),
     UnknownFailure() => 'auth.error_generic'.tr(),

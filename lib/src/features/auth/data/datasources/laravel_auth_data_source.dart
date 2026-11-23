@@ -5,6 +5,7 @@ import 'package:fpdart/fpdart.dart' show left, right;
 import 'package:cources/src/config/app_config.dart';
 import 'package:cources/src/services/api/api_contract.dart';
 import 'package:cources/src/services/api/api_runtime.dart';
+import 'package:cources/src/services/api/auth_api_service.dart';
 import 'package:cources/src/services/api/backend_api_client.dart';
 import 'package:cources/src/services/auth_token_store.dart';
 import 'package:cources/src/utils/failure.dart';
@@ -21,20 +22,26 @@ class LaravelAuthDataSource implements AuthRemoteDataSource {
     BackendApiClient? client,
     AuthTokenStorage? tokenStore,
     ApiRuntime? runtime,
+    AuthApiService? authService,
   })  : _client = client ?? BackendApiClient(),
         _tokenStore = tokenStore ?? AuthTokenStore.instance,
-        _injectedRuntime = runtime;
+        _injectedRuntime = runtime,
+        _authService = authService;
 
   final BackendApiClient _client;
   final AuthTokenStorage _tokenStore;
   final ApiRuntime? _injectedRuntime;
+  AuthApiService? _authService;
+
+  AuthApiService get _auth =>
+      _authService ??= AuthApiService(client: _client, tokenStore: _tokenStore);
 
   ApiRuntime get _runtime => _injectedRuntime ?? AppConfig.apiRuntime;
 
   final StreamController<Map<String, dynamic>?> _authStateController =
       StreamController<Map<String, dynamic>?>.broadcast();
 
-  static const _unsupported = BackendUnavailableFailure(
+  static const _unsupported = FeatureNotSupportedFailure(
     'This account feature is not available on the connected backend yet.',
   );
 
@@ -47,48 +54,27 @@ class LaravelAuthDataSource implements AuthRemoteDataSource {
     required String email,
     required String password,
   }) async {
-    final result = await _client.request<Object?>(
-      'POST',
-      ApiContract.login,
-      data: {'email': email.trim(), 'password': password},
-      decode: (body) => body,
-    );
-    final failure = result.getLeft().toNullable();
-    if (failure != null) return left(failure);
-
-    final body = result.getRight().toNullable();
-    final token = _extractToken(body);
-    if (token == null) {
-      return left(const ServerFailure(
-        'Login succeeded but the backend did not return an access token.',
-      ));
-    }
-
-    final user = _extractUser(body);
-    if (user == null) {
-      return left(const ServerFailure(
-        'Login succeeded but the backend did not return a user record.',
-      ));
-    }
-
-    await _tokenStore.save(token);
-    _authStateController.add(user);
-    return right(user);
+    final result = await _auth.login(email: email, password: password);
+    return result.map((session) {
+      // Normalise the transport flags onto the user record so the repository
+      // can build an `AuthSession` without re-parsing an envelope.
+      final user = <String, dynamic>{
+        ...session.user,
+        'status': session.status.name,
+        'password_change_required': session.requiresPasswordChange,
+      };
+      _authStateController.add(user);
+      return user;
+    });
   }
 
   @override
   FutureEither<void> logout() async {
     try {
-      await _client.request<Object?>(
-        'POST',
-        ApiContract.logout,
-        decode: (body) => body,
-      );
+      return await _auth.logout();
     } finally {
-      await _tokenStore.clear();
       _authStateController.add(null);
     }
-    return right(null);
   }
 
   @override
@@ -117,21 +103,31 @@ class LaravelAuthDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  FutureEither<void> changePassword({
+  FutureEither<void> changeInitialPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) =>
+      _auth.changeInitialPassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+
+  @override
+  FutureEither<Map<String, dynamic>?> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
-    final result = await _client.request<Object?>(
-      'POST',
-      ApiContract.initialPassword,
-      data: {
-        'current_password': currentPassword,
-        'password': newPassword,
-        'password_confirmation': newPassword,
-      },
-      decode: (body) => body,
+    final result = await _auth.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
     );
-    return result.map((_) {});
+    return result.map((user) {
+      final record = user.toJson();
+      // Keep the session in step: the record carries the new
+      // `password_changed_at`, which is what the account gate reads.
+      _authStateController.add(Map<String, dynamic>.from(record));
+      return Map<String, dynamic>.from(record);
+    });
   }
 
   @override
@@ -192,40 +188,6 @@ class LaravelAuthDataSource implements AuthRemoteDataSource {
 
   static bool _looksLikeUser(Map<String, dynamic> value) =>
       value.containsKey('id') || value.containsKey('email');
-
-  static String? _extractToken(Object? body) {
-    final root = _map(body);
-    if (root == null) return null;
-
-    final data = _map(root['data']);
-    final auth = _map(root['auth']) ?? _map(data?['auth']);
-    final authorization = _map(root['authorisation']) ??
-        _map(data?['authorisation']) ??
-        _map(auth?['authorisation']);
-
-    for (final container in [
-      root,
-      data,
-      auth,
-      authorization,
-      _map(data?['token_data']),
-    ]) {
-      if (container == null) continue;
-      for (final key in const [
-        'token',
-        'access_token',
-        'auth_token',
-        'api_token',
-        'plain_text_token',
-      ]) {
-        final value = container[key];
-        if (value is String && value.trim().isNotEmpty) {
-          return value.trim();
-        }
-      }
-    }
-    return null;
-  }
 
   Future<void> dispose() async {
     await _authStateController.close();
