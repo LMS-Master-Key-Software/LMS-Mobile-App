@@ -10,17 +10,28 @@ import 'package:cources/src/config/delivered_features.dart';
 ///
 /// A signed-in but unverified user is sent to email verification. The original
 /// location is preserved so the user returns there after completing the flow.
+///
+/// A guest session carries no token: it may reach the app shell, but any
+/// destination that serves protected content must opt out with
+/// [allowGuest] `false`, which sends the visitor to `/auth-required`.
 class AuthGate extends StatefulWidget {
   const AuthGate({
     super.key,
     required this.location,
     required this.child,
     this.checkAccountState = true,
+    this.allowGuest = true,
   });
 
   final String location;
   final Widget child;
   final bool checkAccountState;
+
+  /// Whether a guest — browsing without an account — may see [child].
+  ///
+  /// Video destinations set this to `false`: playback needs a real token, so
+  /// the lecture player is never reachable without signing in.
+  final bool allowGuest;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -107,7 +118,8 @@ class _AuthGateState extends State<AuthGate> {
       listenWhen: (previous, next) =>
           next is SessionUnauthenticated ||
           next is SessionEmailUnverified ||
-          next is SessionExpired,
+          next is SessionExpired ||
+          (next is SessionGuest && !widget.allowGuest),
       listener: (context, state) => _redirectFor(state),
       builder: (context, state) {
         switch (state) {
@@ -137,6 +149,10 @@ class _AuthGateState extends State<AuthGate> {
               );
             }
             return _loading(context, 'auth.checking_session'.tr());
+          case SessionGuest():
+            if (widget.allowGuest) return widget.child;
+            _redirectFor(state);
+            return _loading(context, 'auth.sign_in'.tr());
           case SessionUnknown():
             return _loading(context, 'auth.checking_session'.tr());
           case SessionEmailUnverified():
@@ -158,6 +174,13 @@ class _AuthGateState extends State<AuthGate> {
       case SessionAuthenticated():
       case SessionUnknown():
         break;
+      case SessionGuest():
+        if (widget.allowGuest) break;
+        // Guests keep their session: `/auth-required` offers signing in and
+        // carries the way back into browsing.
+        _schedule(
+          RouteAccess.authRequiredUri(widget.location).toString(),
+        );
       case SessionEmailUnverified(:final user):
         _schedule(
           RouteAccess.verifyEmailUri(

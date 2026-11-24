@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cources/src/imports/imports.dart';
 import 'package:cources/src/features/auth/domain/entities/user.dart';
 import 'package:cources/src/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cources/src/features/auth/data/guest_mode_preferences.dart';
 
 /// Exhaustive session variants — prefer `switch (state)` over status enums.
 sealed class SessionState {
@@ -14,6 +15,7 @@ sealed class SessionState {
       };
 
   bool get isUnknown => this is SessionUnknown;
+  bool get isGuest => this is SessionGuest;
   bool get isAuthenticated => this is SessionAuthenticated;
   bool get isEmailUnverified => this is SessionEmailUnverified;
   bool get isUnauthenticated => this is SessionUnauthenticated;
@@ -37,6 +39,16 @@ final class SessionEmailUnverified extends SessionState {
 
 final class SessionUnauthenticated extends SessionState {
   const SessionUnauthenticated();
+}
+
+/// Browsing without an account.
+///
+/// There is no token behind this state, so it authorises nothing: it only lets
+/// a visitor reach the app shell without an email and password. Destinations
+/// that serve protected content — lecture video above all — refuse it, see
+/// `AuthGate.allowGuest`.
+final class SessionGuest extends SessionState {
+  const SessionGuest();
 }
 
 /// The server rejected the stored token. The token has already been cleared;
@@ -73,6 +85,11 @@ final class SessionLogoutRequested extends SessionEvent {
   const SessionLogoutRequested();
 }
 
+/// The visitor chose to browse without signing in.
+final class SessionGuestRequested extends SessionEvent {
+  const SessionGuestRequested();
+}
+
 final class SessionExpiredDetected extends SessionEvent {
   const SessionExpiredDetected();
 }
@@ -82,19 +99,31 @@ class SessionBloc extends Bloc<SessionEvent, SessionState>
   SessionBloc({
     required AuthRepository repository,
     Stream<void>? expiryEvents,
+    GuestModePreferences? guestMode,
   })  : _repository = repository,
         _expiryEvents = expiryEvents ?? SessionExpiryService.instance.expired,
+        _guestMode = guestMode ?? GuestModePreferences(),
         super(const SessionUnknown()) {
     on<SessionCheckRequested>(_onCheckRequested);
     on<SessionRefreshRequested>(_onRefreshRequested);
     on<SessionUserChanged>(_onUserChanged);
     on<SessionLogoutRequested>(_onLogoutRequested);
+    on<SessionGuestRequested>(_onGuestRequested);
     on<SessionExpiredDetected>(_onExpiredDetected);
     add(const SessionCheckRequested());
   }
 
   final AuthRepository _repository;
   final Stream<void> _expiryEvents;
+  final GuestModePreferences _guestMode;
+
+  /// Mirrors the stored guest choice so the signed-out state can be resolved
+  /// synchronously by the handlers below.
+  bool _guestActive = false;
+
+  /// Signed out, with the guest choice taken into account.
+  SessionState get _signedOutState =>
+      _guestActive ? const SessionGuest() : const SessionUnauthenticated();
 
   Future<void> _onCheckRequested(
     SessionCheckRequested event,
@@ -112,11 +141,15 @@ class SessionBloc extends Bloc<SessionEvent, SessionState>
       }),
     );
 
+    // Read before the session is resolved: the signed-out state is either
+    // guest browsing or the sign-in screen, and launch must not flicker
+    // between the two.
+    _guestActive = await _guestMode.isActive();
     final result = await _repository.checkAuthState();
     if (emit.isDone || state is SessionExpired) return;
     emit(result.fold(
-      (_) => const SessionUnauthenticated(),
-      sessionFromUser,
+      (_) => _signedOutState,
+      (user) => user == null ? _signedOutState : sessionFromUser(user),
     ));
   }
 
@@ -127,8 +160,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState>
     final result = await _repository.checkAuthState();
     if (emit.isDone || state is SessionExpired) return;
     emit(result.fold(
-      (_) => const SessionUnauthenticated(),
-      sessionFromUser,
+      (_) => _signedOutState,
+      (user) => user == null ? _signedOutState : sessionFromUser(user),
     ));
   }
 
@@ -137,7 +170,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState>
     Emitter<SessionState> emit,
   ) {
     if (event.user == null && state is SessionExpired) return;
-    emit(sessionFromUser(event.user));
+    final user = event.user;
+    emit(user == null ? _signedOutState : sessionFromUser(user));
   }
 
   void _onExpiredDetected(
@@ -152,8 +186,24 @@ class SessionBloc extends Bloc<SessionEvent, SessionState>
     SessionLogoutRequested event,
     Emitter<SessionState> emit,
   ) async {
+    // Signing out of a guest session must also drop the guest choice,
+    // otherwise the next launch would walk straight back into the app shell.
+    _guestActive = false;
+    await _guestMode.clear();
     await _repository.logout();
     emit(const SessionUnauthenticated());
+  }
+
+  Future<void> _onGuestRequested(
+    SessionGuestRequested event,
+    Emitter<SessionState> emit,
+  ) async {
+    _guestActive = true;
+    await _guestMode.activate();
+    // A real session always wins: the choice is remembered, but it must not
+    // demote a signed-in candidate.
+    if (emit.isDone || state.userOrNull != null) return;
+    emit(const SessionGuest());
   }
 
   @override

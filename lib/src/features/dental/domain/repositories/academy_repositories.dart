@@ -56,14 +56,22 @@ abstract interface class AnnouncementsRepository {
   FutureEither<List<AnnouncementDto>> announcements();
 }
 
-/// Lecture Q&A: the questions candidates asked and the instructor's replies.
+/// Lecture asks: the questions candidates posted on one lecture.
 abstract interface class LectureAskRepository {
-  /// Every question on the lecture, each carrying its reply when answered.
-  FutureEither<List<LectureQuestionDto>> questions(String lectureId);
+  /// `GET /v1/lectures/{lecture}/asks?page={page}` — one page of asks, 20 per
+  /// page, newest first. [page] is 1-based.
+  FutureEither<ApiPage<LectureQuestionDto>> asks(
+    String lectureId, {
+    int page,
+  });
 
-  /// Posts a new question. Returns the failure as a value — the caller shows
-  /// it rather than throwing.
-  FutureEitherVoid submitQuestion(String lectureId, String body);
+  /// `POST /v1/lectures/{lecture}/asks` — returns the created ask so the
+  /// caller can show it without refetching. The failure comes back as a value;
+  /// the caller shows it rather than throwing.
+  FutureEither<LectureQuestionDto> submitAsk(String lectureId, String body);
+
+  /// Longest body the endpoint accepts (`max:2000`).
+  static const int maxBodyLength = 2000;
 }
 
 /// Lecture PDF attachments.

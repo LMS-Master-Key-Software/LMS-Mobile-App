@@ -28,6 +28,10 @@ class SessionListenerWrapper extends StatelessWidget {
         switch (state) {
           case SessionUnknown():
             break;
+          case SessionGuest():
+            // Guest browsing is a destination of its own: nothing to redirect,
+            // and the gates on protected routes do the refusing.
+            break;
           case SessionEmailUnverified(:final user):
             if (RouteAccess.pathOf(location) == AppRoutes.verifyEmail) return;
             appRouter.go(

@@ -1,12 +1,16 @@
 import 'dart:async';
 
+import 'package:cources/src/features/auth/data/guest_mode_preferences.dart';
 import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test_helpers.dart';
 
 void main() {
   group('SessionBloc', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
     test('restores a verified session', () async {
       final repository = FakeAuthRepository()..restoredUser = verifiedUser;
       final bloc = SessionBloc(repository: repository);
@@ -118,6 +122,63 @@ void main() {
       expect(bloc.state, isA<SessionExpired>());
       expect(bloc.state.isExpired, isTrue);
       expect(bloc.state.userOrNull, isNull);
+    });
+
+    test('a visitor who chose guest mode browses instead of signing in',
+        () async {
+      final repository = FakeAuthRepository();
+      final bloc = SessionBloc(repository: repository);
+      addTearDown(() async {
+        await bloc.close();
+        await repository.dispose();
+      });
+
+      await bloc.stream.firstWhere((state) => state is SessionUnauthenticated);
+
+      final guestFuture = bloc.stream.firstWhere((state) => state is SessionGuest);
+      bloc.add(const SessionGuestRequested());
+      await guestFuture;
+
+      expect(bloc.state.isGuest, isTrue);
+      expect(bloc.state.userOrNull, isNull);
+      expect(await GuestModePreferences().isActive(), isTrue);
+    });
+
+    test('a stored guest choice survives a restart', () async {
+      SharedPreferences.setMockInitialValues(
+        {GuestModePreferences.storageKey: true},
+      );
+      final repository = FakeAuthRepository();
+      final bloc = SessionBloc(repository: repository);
+      addTearDown(() async {
+        await bloc.close();
+        await repository.dispose();
+      });
+
+      final state = await bloc.stream.firstWhere((state) => state is SessionGuest);
+
+      expect(state.isGuest, isTrue);
+    });
+
+    test('signing out of guest mode drops the stored choice', () async {
+      SharedPreferences.setMockInitialValues(
+        {GuestModePreferences.storageKey: true},
+      );
+      final repository = FakeAuthRepository();
+      final bloc = SessionBloc(repository: repository);
+      addTearDown(() async {
+        await bloc.close();
+        await repository.dispose();
+      });
+
+      await bloc.stream.firstWhere((state) => state is SessionGuest);
+
+      final signedOut =
+          bloc.stream.firstWhere((state) => state is SessionUnauthenticated);
+      bloc.add(const SessionLogoutRequested());
+      await signedOut;
+
+      expect(await GuestModePreferences().isActive(), isFalse);
     });
 
     test('session refresh picks up a verified server state', () async {

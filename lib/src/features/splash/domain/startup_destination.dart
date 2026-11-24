@@ -39,6 +39,9 @@ StartupDestination resolveStartupDestination({
       ),
     SessionUnauthenticated() =>
       const StartupRoute(AppRoutes.login, reason: 'no-session'),
+    // The visitor already chose to browse without an account; launching back
+    // into the sign-in screen would discard that choice on every cold start.
+    SessionGuest() => const StartupRoute(AppRoutes.home, reason: 'guest-mode'),
     SessionExpired() => StartupRoute(
         RouteAccess.loginUri(AppRoutes.home, sessionExpired: true).toString(),
         reason: 'session-expired',

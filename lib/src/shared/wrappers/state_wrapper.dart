@@ -149,14 +149,16 @@ class StateWrapper extends StatelessWidget {
               ? MockNotificationsRepository(context.read<MockApi>())
               : ApiNotificationsRepository(context.read<BackendApiClient>()),
         ),
+        RepositoryProvider<LectureAskRepository>(
+          create: (context) => _mock(context)
+              ? MockLectureAskRepository(context.read<MockApi>())
+              : ApiLectureAskRepository(context.read<BackendApiClient>()),
+        ),
         // Signed off in design, not delivered by the API. Both modes get the
         // same empty-answer repository: there is nothing to serve yet, and a
         // fixture would be content no administrator wrote.
         RepositoryProvider<AnnouncementsRepository>(
           create: (_) => const PendingAnnouncementsRepository(),
-        ),
-        RepositoryProvider<LectureAskRepository>(
-          create: (_) => const PendingLectureAskRepository(),
         ),
         RepositoryProvider<DeviceRepository>(
           create: (context) => _mock(context)

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cources/src/features/dental/data/repositories/api_academy_repositories.dart';
 import 'package:cources/src/features/dental/data/repositories/api_candidate_backend_repository.dart';
 import 'package:cources/src/features/auth/data/repositories/account_state_repository.dart';
 import 'package:cources/src/middleware/auth_token_interceptor.dart';
@@ -77,6 +78,144 @@ BackendApiClient _client(_Adapter adapter,
 }
 
 void main() {
+  group('lecture asks', () {
+    const listBody = '{"message":"Lecture asks retrieved successfully.",'
+        '"data":[{"id":42,"body":"What is the difference between X and Y?",'
+        '"created_at":"2026-11-24T08:15:30+00:00",'
+        '"author":{"id":7,"name":"Ahmed Ali"}}],'
+        '"meta":{"total_Items":21,"items_Per_Page":20,"Items_in_page":20,'
+        '"current_Page":1,"last_Page":2,'
+        '"next_pageUrl":"https://x/api/v1/lectures/5/asks?page=2",'
+        '"previous_pageUrl":null}}';
+
+    test('the list reads the delivered page shape and meta spelling',
+        () async {
+      final adapter = _Adapter((_) => (200, listBody));
+      final repository = ApiLectureAskRepository(_client(adapter));
+
+      final result = await repository.asks('5', page: 2);
+      final page = result.getRight().toNullable();
+
+      expect(adapter.requests.single.method, 'GET');
+      expect(adapter.requests.single.path, '/v1/lectures/5/asks');
+      expect(adapter.requests.single.queryParameters, {'page': 2});
+      expect(page, isNotNull);
+      expect(page!.items.single.id, '42');
+      expect(page.items.single.authorName, 'Ahmed Ali');
+      expect(page.items.single.authorId, '7');
+      expect(page.items.single.askedAt, isNotNull);
+      // `meta` spells these `current_Page` / `last_Page` / `total_Items`.
+      expect(page.currentPage, 1);
+      expect(page.lastPage, 2);
+      expect(page.total, 21);
+      expect(page.hasMore, isTrue);
+    });
+
+    test('an empty lecture is an empty success, not a failure', () async {
+      final adapter = _Adapter((_) => (
+            200,
+            '{"message":"Lecture asks retrieved successfully.","data":[],'
+                '"meta":{"total_Items":0,"items_Per_Page":20,'
+                '"Items_in_page":0,"current_Page":1,"last_Page":1,'
+                '"next_pageUrl":null,"previous_pageUrl":null}}'
+          ));
+      final repository = ApiLectureAskRepository(_client(adapter));
+
+      final page = (await repository.asks('5')).getRight().toNullable();
+
+      expect(page?.items, isEmpty);
+      expect(page?.total, 0);
+      expect(page?.hasMore, isFalse);
+    });
+
+    test('a page below 1 is never sent to the server', () async {
+      final adapter = _Adapter((_) => (200, listBody));
+      final repository = ApiLectureAskRepository(_client(adapter));
+
+      await repository.asks('5', page: 0);
+
+      expect(adapter.requests.single.queryParameters, {'page': 1});
+    });
+
+    test('creating an ask posts the trimmed body and reads the created ask',
+        () async {
+      final adapter = _Adapter((_) => (
+            201,
+            '{"message":"Lecture ask created successfully.",'
+                '"data":{"id":43,"body":"What is the difference?",'
+                '"created_at":"2026-11-24T08:20:11+00:00",'
+                '"author":{"id":7,"name":"Ahmed Ali"}}}'
+          ));
+      final repository = ApiLectureAskRepository(_client(adapter));
+
+      final created = (await repository.submitAsk('5', '  What is it?  '))
+          .getRight()
+          .toNullable();
+
+      expect(adapter.requests.single.method, 'POST');
+      expect(adapter.requests.single.path, '/v1/lectures/5/asks');
+      expect(adapter.requests.single.data, {'body': 'What is it?'});
+      expect(created?.id, '43');
+      expect(created?.authorName, 'Ahmed Ali');
+    });
+
+    test('a blank or over-long body never reaches the rate-limited endpoint',
+        () async {
+      final adapter = _Adapter((_) => (201, '{"data":{}}'));
+      final repository = ApiLectureAskRepository(_client(adapter));
+
+      final blank = await repository.submitAsk('5', '   ');
+      final tooLong = await repository.submitAsk('5', 'x' * 2001);
+
+      expect(blank.getLeft().toNullable(), isA<ValidationFailure>());
+      expect(tooLong.getLeft().toNullable(), isA<ValidationFailure>());
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('the documented errors map to their failures', () async {
+      Future<Failure?> failureFor(int status, String body) async {
+        final repository =
+            ApiLectureAskRepository(_client(_Adapter((_) => (status, body))));
+        return (await repository.asks('5')).getLeft().toNullable();
+      }
+
+      expect(
+        await failureFor(403, '{"message":"Level access is denied.",'
+            '"error":{"code":"LEVEL_ACCESS_DENIED"}}'),
+        isA<LevelAccessDeniedFailure>(),
+      );
+      expect(
+        await failureFor(404, '{"message":"Not published.",'
+            '"error":{"code":"CONTENT_NOT_AVAILABLE"}}'),
+        isA<ContentNotAvailableFailure>(),
+      );
+      expect(
+        await failureFor(409, '{"message":"Device changed.",'
+            '"error":{"code":"DEVICE_RESET_REQUIRED"}}'),
+        isA<DeviceResetRequiredFailure>(),
+      );
+      // A missing lecture answers 404 with `error: null` and Laravel's own
+      // model message.
+      expect(
+        await failureFor(404, '{"message":"No query results.","error":null}'),
+        isA<NotFoundFailure>(),
+      );
+      expect(
+        await failureFor(401, '{"message":"Unauthenticated."}'),
+        isA<UnauthorizedFailure>(),
+      );
+      expect(
+        await failureFor(422, '{"message":"The page field must be an integer.",'
+            '"error":{"page":["The page field must be an integer."]}}'),
+        isA<ValidationFailure>(),
+      );
+      expect(
+        await failureFor(429, '{"message":"Too Many Attempts.","error":null}'),
+        isA<RateLimitFailure>(),
+      );
+    });
+  });
+
   test('profile completion submits nullable fields without client approval',
       () async {
     final adapter = _Adapter((_) => (

@@ -17,9 +17,10 @@ const _gold = Color(0xFFF0CA68);
 /// lecture player.
 ///
 /// YouTube's own control bar is disabled in [createYouTubeIFrameController];
-/// these controls drive the IFrame API directly. The YouTube logo and title
-/// attribution the IFrame API renders are never covered: the control layer is
-/// anchored to the bottom and top-left of the surface only.
+/// these controls drive the IFrame API directly. The provider branding the
+/// IFrame API still paints over the video — the corner watermark, the title
+/// chrome shown while the video is not playing, and the end screen — is hidden
+/// by [_BrandMask], which paints the player's own black over those regions.
 class LectureYoutubePlayer extends StatefulWidget {
   const LectureYoutubePlayer({
     super.key,
@@ -467,6 +468,13 @@ class _LectureYoutubePlayerState extends State<LectureYoutubePlayer> {
               onDoubleTap: () {},
               child: const SizedBox.expand(),
             ),
+            IgnorePointer(
+              child: _BrandMask(
+                height: constraints.maxHeight,
+                playing: _isPlaying,
+                ended: _isEnded,
+              ),
+            ),
             if (_isBuffering)
               const Center(
                 child: SizedBox(
@@ -535,6 +543,59 @@ class _LectureYoutubePlayerState extends State<LectureYoutubePlayer> {
   }
 }
 
+/// Covers the provider branding the IFrame API draws on top of the video.
+///
+/// The embed is cross-origin, so its markup cannot be styled from here; the
+/// only way to hide what it paints is to paint over it. Each region is filled
+/// with the player's own background black so it reads as letterboxing:
+///
+/// * the bottom-trailing watermark, always, since it stays up during playback;
+/// * the title chrome, which the embed only shows while the video is not
+///   playing — so that band is uncovered again as soon as playback starts;
+/// * the whole surface once the video ends, which is when the embed replaces
+///   the frame with its own branded suggestion screen.
+class _BrandMask extends StatelessWidget {
+  const _BrandMask({
+    required this.height,
+    required this.playing,
+    required this.ended,
+  });
+
+  final double height;
+  final bool playing;
+  final bool ended;
+
+  static const _fill = ColoredBox(color: Color(0xFF000000));
+
+  @override
+  Widget build(BuildContext context) {
+    if (ended) return const SizedBox.expand(child: _fill);
+    // The chrome scales with the surface, so the band is proportional with a
+    // floor for small players and a ceiling for fullscreen.
+    final titleBand = (height * 0.16).clamp(36.0, 64.0);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!playing)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: titleBand,
+            child: _fill,
+          ),
+        const Positioned(
+          bottom: 0,
+          right: 0,
+          width: 120,
+          height: 48,
+          child: _fill,
+        ),
+      ],
+    );
+  }
+}
+
 String formatPlayerDuration(Duration value) {
   final total = value.inSeconds < 0 ? 0 : value.inSeconds;
   final hours = total ~/ 3600;
@@ -547,8 +608,8 @@ String formatPlayerDuration(Duration value) {
       : '$twoDigitMinutes:$twoDigitSeconds';
 }
 
-/// Bottom control layer. Anchored to the bottom edge so the YouTube logo and
-/// title attribution drawn by the IFrame API stay visible.
+/// Bottom control layer. Anchored to the bottom edge, over the masked corner
+/// where the embed paints its watermark.
 class _ControlBar extends StatelessWidget {
   const _ControlBar({
     required this.position,

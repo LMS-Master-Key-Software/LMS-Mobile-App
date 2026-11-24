@@ -616,7 +616,7 @@
     "loadingVideo": "جارٍ تحميل معاينة الفيديو",
     "videoUnavailable": "الفيديو غير متاح",
     "noVideoAttached": "لا يتوفر فيديو لهذه المحاضرة.",
-    "youtubeDemo": "عرض مشغل YouTube",
+    "youtubeDemo": "عرض مشغل الفيديو",
     "youtubeDemoNotice": "عرض للمطورين فقط. لا يحاكي تفويض Laravel أو صلاحية الوصول للدورة.",
     "youtubeDemoConfiguration": "أضف معرّف فيديو تجريبيًا صالحًا وقابلًا للتضمين إلى إصدار التصحيح لتجربة التشغيل.",
     "youtubeDemoUnavailable": "تعذر تحميل الفيديو التجريبي. تحقق من اتصالك ثم أعد المحاولة.",
@@ -884,6 +884,8 @@
     "yourQuestion": "سؤالك",
     "askEmptyHintReadOnly": "تظهر هنا أسئلة الدارسين وردود المحاضرين.",
     "questionsHeading": "الأسئلة والردود",
+    "loadMore": "تحميل المزيد",
+    "askTooLong": "اجعل سؤالك أقل من {} حرفًا.",
     "questionSubmitted": "تم إرسال سؤالك",
     "resourceUnavailable": "تعذّر فتح الملف. حاول مرة أخرى."
   },

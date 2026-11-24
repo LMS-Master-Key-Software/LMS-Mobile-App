@@ -151,8 +151,12 @@ class MedicalVideoSkeleton extends StatelessWidget {
 }
 
 class MedicalPanel extends StatelessWidget {
-  const MedicalPanel({super.key, required this.child});
+  const MedicalPanel({super.key, required this.child, this.onTap});
   final Widget child;
+
+  /// Makes the whole panel tappable. Interactive children (buttons, list
+  /// tiles) still win the gesture, so a card can carry both.
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: const BoxDecoration(
@@ -160,8 +164,12 @@ class MedicalPanel extends StatelessWidget {
         child: Material(
           color: context.colors.surfaceContainerLowest,
           borderRadius: AppBorders.card,
-          child: Padding(
-              padding: EdgeInsets.all(AppSpacing.cardPadding), child: child),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppBorders.card,
+            child: Padding(
+                padding: EdgeInsets.all(AppSpacing.cardPadding), child: child),
+          ),
         ),
       );
 }

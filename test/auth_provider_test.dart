@@ -13,6 +13,7 @@ import 'package:cources/src/features/auth/presentation/screens/reset_password_sc
 import 'package:cources/src/features/auth/presentation/screens/change_password_screen.dart';
 import 'package:cources/src/shared/wrappers/state_wrapper.dart';
 import 'package:cources/src/theme/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _buildTestApp(Widget child) {
   final router = GoRouter(
@@ -36,6 +37,10 @@ Widget _buildTestApp(Widget child) {
 }
 
 void main() {
+  // StateWrapper builds a SessionBloc, which reads the stored guest-mode
+  // choice; without a mock store that read never answers under test.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('StateWrapper provides AuthBloc and SessionBloc',
       (WidgetTester tester) async {
     late BuildContext capturedContext;

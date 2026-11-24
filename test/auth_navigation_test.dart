@@ -1,4 +1,5 @@
 import 'package:cources/src/features/auth/presentation/providers/login_cubit.dart';
+import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/auth/presentation/screens/login_screen.dart';
 import 'package:cources/src/routing/app_routes.dart';
 import 'package:cources/src/theme/theme.dart';
@@ -44,8 +45,13 @@ void main() {
       fallbackLocale: const Locale('en'),
       saveLocale: false,
       child: Builder(
-        builder: (context) => BlocProvider<LoginCubit>(
-          create: (_) => LoginCubit(repository),
+        builder: (context) => MultiBlocProvider(
+          providers: [
+            BlocProvider<LoginCubit>(create: (_) => LoginCubit(repository)),
+            BlocProvider<SessionBloc>(
+              create: (_) => SessionBloc(repository: repository),
+            ),
+          ],
           child: ScreenUtilInit(
             designSize: const Size(375, 812),
             child: MaterialApp.router(
@@ -62,7 +68,8 @@ void main() {
     await settleLocalization(tester);
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('MK'), findsOneWidget);
-    expect(find.text('Continue as guest'), findsNothing);
+    // Guest mode is the one way past sign-in, so the offer belongs here.
+    expect(find.text('Continue as guest'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();

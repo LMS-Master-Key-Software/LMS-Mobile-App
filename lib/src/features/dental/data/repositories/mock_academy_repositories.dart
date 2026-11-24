@@ -340,6 +340,81 @@ class MockCommentsRepository implements CommentsRepository {
   }
 }
 
+/// `assets/mock_api/lecture_asks.json`, shaped exactly like
+/// `GET /v1/lectures/{lecture}/asks` — the same odd `meta` spelling included,
+/// so the parsing exercised here is the parsing that runs against Laravel.
+class MockLectureAskRepository implements LectureAskRepository {
+  MockLectureAskRepository(this._api, {this.behavior});
+
+  final MockApi _api;
+  final MockBehavior? behavior;
+
+  /// Asks posted during the session, newest first, so a submit is visible on
+  /// the next read the way the real endpoint makes it visible.
+  final List<LectureQuestionDto> _added = [];
+  var _sequence = 0;
+
+  @override
+  FutureEither<ApiPage<LectureQuestionDto>> asks(
+    String lectureId, {
+    int page = 1,
+  }) async {
+    final result = await _api.read('lecture_asks', behavior: behavior);
+    return result.flatMap((body) {
+      try {
+        final parsed = ApiPage.parse(body, LectureQuestionDto.fromJson);
+        // The fixture is a single page, so locally added asks belong on the
+        // first one only.
+        return right(ApiPage<LectureQuestionDto>(
+          items: page <= 1 ? [..._added, ...parsed.items] : parsed.items,
+          currentPage: parsed.currentPage,
+          lastPage: parsed.lastPage,
+          total: parsed.total + _added.length,
+        ));
+      } catch (error, stackTrace) {
+        return left(Failure.fromException(error, stackTrace));
+      }
+    });
+  }
+
+  @override
+  FutureEither<LectureQuestionDto> submitAsk(
+    String lectureId,
+    String body,
+  ) async {
+    final trimmed = body.trim();
+    if (trimmed.isEmpty) {
+      return left(const ValidationFailure(
+        'The body field is required.',
+        fieldErrors: {
+          'body': ['The body field is required.']
+        },
+      ));
+    }
+    if (trimmed.length > LectureAskRepository.maxBodyLength) {
+      return left(const ValidationFailure(
+        'The body field must not be greater than 2000 characters.',
+        fieldErrors: {
+          'body': ['The body field must not be greater than 2000 characters.']
+        },
+      ));
+    }
+    final result = await _api.read('lecture_asks', behavior: behavior);
+    return result.map((_) {
+      final ask = LectureQuestionDto(
+        id: 'ask_local_${++_sequence}',
+        body: trimmed,
+        authorName: 'Kareem Emad',
+        authorId: 'me',
+        askedAt: DateTime.now(),
+        isMine: true,
+      );
+      _added.insert(0, ask);
+      return ask;
+    });
+  }
+}
+
 class MockDiscussionsRepository implements DiscussionsRepository {
   MockDiscussionsRepository(this._api, {this.behavior});
 

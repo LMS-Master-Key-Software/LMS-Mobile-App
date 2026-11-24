@@ -308,8 +308,11 @@ class AccountSettingsScreen extends StatelessWidget {
                 context.read<ProfileCubit>().reset();
                 context.read<CandidateCubit>().reset();
                 context.read<StudyCubit>().reset();
-                if (context.read<SessionBloc>().state.isAuthenticated ||
-                    context.read<SessionBloc>().state.isEmailUnverified) {
+                final session = context.read<SessionBloc>().state;
+                if (session.isAuthenticated ||
+                    session.isEmailUnverified ||
+                    // Clears the stored guest choice as well.
+                    session.isGuest) {
                   context
                       .read<SessionBloc>()
                       .add(const SessionLogoutRequested());
@@ -324,10 +327,13 @@ class AuthRequiredScreen extends StatelessWidget {
   const AuthRequiredScreen({super.key});
 
   void _continueAsGuest(BuildContext context) {
+    // Browsing without an account is a real session state, so record it:
+    // otherwise the next gated route bounces the visitor straight back here.
+    context.read<SessionBloc>().add(const SessionGuestRequested());
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(AppRoutes.candidateWelcome);
+      context.go(AppRoutes.home);
     }
   }
 

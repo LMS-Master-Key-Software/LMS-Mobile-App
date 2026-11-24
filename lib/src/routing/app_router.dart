@@ -111,6 +111,14 @@ Widget _protected(GoRouterState state, Widget child) => AuthGate(
       child: child,
     );
 
+/// A destination that plays lecture video. Guests reach the rest of the app,
+/// but playback needs a real session, so these routes refuse guest mode.
+Widget _videoProtected(GoRouterState state, Widget child) => AuthGate(
+      location: state.uri.toString(),
+      allowGuest: false,
+      child: child,
+    );
+
 /// Keeps the legacy marketplace/study mock routes out of release builds.
 /// Candidate Dental routes remain available and enforce their own gates.
 String? releaseLegacyRouteRedirect(String path, {required bool debugBuild}) {
@@ -625,9 +633,9 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
         path: AppRoutes.dentalLecture,
         name: 'dentalLecture',
-        builder: (context, state) => AuthGate(
-              location: state.uri.toString(),
-              child: BlocProvider<LectureDetailsCubit>(
+        builder: (context, state) => _videoProtected(
+              state,
+              BlocProvider<LectureDetailsCubit>(
                 create: (context) => LectureDetailsCubit(
                   context.read<LearningCatalogRepository>(),
                 ),
@@ -641,9 +649,9 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
         path: AppRoutes.dentalPlayer,
         name: 'dentalPlayer',
-        builder: (context, state) => AuthGate(
-              location: state.uri.toString(),
-              child: DentalPlayerScreen(
+        builder: (context, state) => _videoProtected(
+              state,
+              DentalPlayerScreen(
                 moduleId: state.pathParameters['module']!,
                 lectureId: state.pathParameters['lecture']!,
               ),
@@ -651,9 +659,9 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
         path: AppRoutes.dentalPlayerFullscreen,
         name: 'dentalPlayerFullscreen',
-        builder: (context, state) => AuthGate(
-              location: state.uri.toString(),
-              child: DentalPlayerScreen(
+        builder: (context, state) => _videoProtected(
+              state,
+              DentalPlayerScreen(
                 moduleId: state.pathParameters['module']!,
                 lectureId: state.pathParameters['lecture']!,
                 fullscreen: true,

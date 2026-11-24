@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cources/src/features/app_status/presentation/screens/account_blocked_screens.dart';
 import 'package:cources/src/features/auth/presentation/providers/initial_password_cubit.dart';
 import 'package:cources/src/features/auth/presentation/providers/login_cubit.dart';
+import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/auth/presentation/screens/change_password_screen.dart';
 import 'package:cources/src/features/auth/presentation/screens/login_screen.dart';
 import 'package:cources/src/features/profile/presentation/screens/profile_screens.dart';
@@ -108,6 +109,10 @@ Future<void> _pump(
             ),
             BlocProvider<InitialPasswordCubit>(
               create: (_) => InitialPasswordCubit(repository),
+            ),
+            // AuthRequiredScreen records the guest choice on the session.
+            BlocProvider<SessionBloc>(
+              create: (_) => SessionBloc(repository: repository),
             ),
           ],
           child: ScreenUtilInit(
@@ -398,7 +403,7 @@ void main() {
     expect(loginUri?.path, '/login');
   });
 
-  testWidgets('auth required continue-as-guest leaves the gate',
+  testWidgets('auth required continue-as-guest enters guest browsing',
       (tester) async {
     final repository = FakeAuthRepository();
     addTearDown(repository.dispose);
@@ -409,6 +414,8 @@ void main() {
     await tester.tap(find.byKey(const Key('auth-required-guest')));
     await tester.pumpAndSettle();
 
-    expect(find.text('candidate welcome'), findsOneWidget);
+    // Nothing to pop back to, so the guest lands in the app shell rather than
+    // on the pre-sign-in welcome gate.
+    expect(find.text('home'), findsOneWidget);
   });
 }

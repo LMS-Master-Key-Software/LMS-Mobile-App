@@ -5,6 +5,8 @@ import 'package:cources/src/features/learning/presentation/widgets/medical_ui.da
 import '../../domain/dental_catalog.dart';
 import '../bloc/candidate_cubit.dart';
 import '../bloc/lecture_ask_cubit.dart';
+import '../../domain/repositories/academy_repositories.dart';
+import '../../../auth/presentation/providers/session_bloc.dart';
 import '../widgets/dental_access_gate.dart';
 import '../../../../services/api/academy_dto.dart';
 import '../../../../services/api/api_runtime.dart';
@@ -239,12 +241,14 @@ class _DentalAskComposeScreenState extends State<DentalAskComposeScreen> {
   }
 }
 
-/// Lecture Q&A, as the client signed it off: every candidate sees every
-/// question and the instructor's reply, and can add a question at the bottom.
+/// Lecture asks, as the client signed them off: every candidate sees every
+/// ask on the lecture and can add one at the bottom.
 ///
-/// The endpoints are not delivered yet, so [LectureAskRepository] answers with
-/// an empty list and this renders its empty state. Submitting reports the real
-/// reason instead of faking a send — see `PendingLectureAskRepository`.
+/// Reads `GET /v1/lectures/{lecture}/asks` 20 at a time, newest first, and
+/// appends the next page on demand. Submitting posts
+/// `POST /v1/lectures/{lecture}/asks`; a rejection — validation, or the
+/// 10-per-minute rate limit — is reported in the server's own words instead of
+/// pretending the ask was sent.
 class LectureAskView extends StatefulWidget {
   const LectureAskView({super.key, required this.lectureId});
 
@@ -274,10 +278,23 @@ class _LectureAskViewState extends State<LectureAskView> {
     unawaited(context.read<LectureAskCubit>().load(widget.lectureId));
   }
 
+  void _loadMore() {
+    if (!mounted) return;
+    unawaited(context.read<LectureAskCubit>().loadMore(widget.lectureId));
+  }
+
   Future<void> _submit() async {
     final body = _controller.text.trim();
     if (body.isEmpty) {
       showGlobalToast(message: 'dental.required'.tr(), status: 'error');
+      return;
+    }
+    if (body.length > LectureAskRepository.maxBodyLength) {
+      showGlobalToast(
+        message: 'dental.askTooLong'
+            .tr(args: ['${LectureAskRepository.maxBodyLength}']),
+        status: 'error',
+      );
       return;
     }
     final cubit = context.read<LectureAskCubit>();
@@ -288,6 +305,8 @@ class _LectureAskViewState extends State<LectureAskView> {
       showGlobalToast(message: 'dental.questionSubmitted'.tr());
       return;
     }
+    // A rate-limited or otherwise rejected post owns its own destination for
+    // the terminal account states; anything inline is shown as a toast.
     // Not sent. Say why, in the server's own words where there are any.
     final failure = cubit.state.submitFailure;
     showGlobalToast(
@@ -302,16 +321,30 @@ class _LectureAskViewState extends State<LectureAskView> {
   Widget build(BuildContext context) {
     final cubit = context.watch<LectureAskCubit>();
     final state = cubit.state;
+    // The payload carries no `is_mine`, so ownership is decided here against
+    // the signed-in candidate's id from `GET /v1/me`.
+    final userId = context.watch<SessionBloc>().state.userOrNull?.id;
 
     return MedicalScreen(
       title: 'dental.lectureAsk'.tr(),
       onRefresh: () async => _load(),
       children: [
-        MedicalHeading('dental.questionsHeading'.tr()),
+        Row(
+          children: [
+            Expanded(child: MedicalHeading('dental.questionsHeading'.tr())),
+            if (state.total > 0)
+              Text(
+                '${state.total} ${'dental.questions'.tr()}',
+                style: context.textTheme.bodySmall
+                    ?.copyWith(color: context.colors.onSurfaceVariant),
+              ),
+          ],
+        ),
+        const MockModeBanner(),
         academyState<List<LectureQuestionDto>>(
-          state.questions,
+          state.asks,
           onRetry: _load,
-          success: (questions) => questions.isEmpty
+          success: (asks) => asks.isEmpty
               ? MedicalEmpty(
                   key: const Key('lecture-ask-empty'),
                   icon: Icons.question_answer_outlined,
@@ -321,11 +354,35 @@ class _LectureAskViewState extends State<LectureAskView> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final (index, question) in questions.indexed)
+                    for (final (index, ask) in asks.indexed)
                       StaggeredEntrance(
                         index: index,
-                        child: _QuestionCard(question: question),
+                        child: _QuestionCard(
+                          question: ask,
+                          isMine: ask.isAuthoredBy(userId),
+                        ),
                       ),
+                    if (state.hasMore) ...[
+                      SizedBox(height: AppSpacing.xs),
+                      AppButton(
+                        key: const Key('lecture-ask-load-more'),
+                        label: 'dental.loadMore'.tr(),
+                        variant: ButtonVariant.outline,
+                        isFullWidth: true,
+                        isLoading: state.loadingMore,
+                        onPressed: state.loadingMore ? null : _loadMore,
+                      ),
+                    ],
+                    // The loaded asks stay on screen: only the attempt to
+                    // fetch the next page failed.
+                    if (state.loadMoreFailure case final failure?) ...[
+                      SizedBox(height: AppSpacing.xs),
+                      Text(
+                        apiFailureCopy(failure).message,
+                        style: context.textTheme.bodySmall
+                            ?.copyWith(color: context.colors.error),
+                      ),
+                    ],
                   ],
                 ),
         ),
@@ -340,11 +397,15 @@ class _LectureAskViewState extends State<LectureAskView> {
   }
 }
 
-/// One question with the instructor's reply underneath it.
+/// One ask, with an instructor reply underneath it when the payload carries
+/// one.
 class _QuestionCard extends StatelessWidget {
-  const _QuestionCard({required this.question});
+  const _QuestionCard({required this.question, this.isMine = false});
 
   final LectureQuestionDto question;
+
+  /// Whether the signed-in candidate wrote this ask.
+  final bool isMine;
 
   @override
   Widget build(BuildContext context) {
@@ -362,9 +423,7 @@ class _QuestionCard extends StatelessWidget {
                 SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    question.isMine
-                        ? 'dental.yourQuestion'.tr()
-                        : question.authorName,
+                    isMine ? 'dental.yourQuestion'.tr() : question.authorName,
                     style: context.textTheme.labelLarge
                         ?.copyWith(color: context.colors.onSurfaceVariant),
                   ),
@@ -379,21 +438,11 @@ class _QuestionCard extends StatelessWidget {
             ),
             SizedBox(height: AppSpacing.xs),
             Text(question.body, style: context.textTheme.bodyLarge),
-            SizedBox(height: AppSpacing.sm),
-            if (answer == null)
-              Row(
-                children: [
-                  Icon(Icons.schedule_outlined,
-                      size: 16, color: context.colors.onSurfaceVariant),
-                  SizedBox(width: AppSpacing.xs),
-                  Text(
-                    'dental.awaitingReply'.tr(),
-                    style: context.textTheme.bodySmall
-                        ?.copyWith(color: context.colors.onSurfaceVariant),
-                  ),
-                ],
-              )
-            else
+            // The delivered contract carries no reply, so nothing is promised
+            // here when there is none: an "awaiting reply" line would claim a
+            // reply is coming through a channel the endpoint does not model.
+            if (answer != null) ...[
+              SizedBox(height: AppSpacing.sm),
               // The instructor reply is read-only: candidates never author one.
               Container(
                 width: double.infinity,
@@ -431,6 +480,7 @@ class _QuestionCard extends StatelessWidget {
                   ],
                 ),
               ),
+            ],
           ],
         ),
       ),
@@ -467,6 +517,9 @@ class _AskComposer extends StatelessWidget {
               enabled: !submitting,
               minLines: 2,
               maxLines: 5,
+              // `max:2000` on the endpoint; the counter keeps the candidate
+              // from writing a body the server would reject.
+              maxLength: LectureAskRepository.maxBodyLength,
             ),
             SizedBox(height: AppSpacing.sm),
             AppButton(

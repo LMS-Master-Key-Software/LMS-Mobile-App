@@ -12,8 +12,11 @@ import '../domain/youtube_video_id.dart';
 /// the video once the player is ready instead.
 ///
 /// YouTube's own control bar is disabled (`controls=0`) because the app renders
-/// its own controls over the video surface; the logo and title attribution the
-/// IFrame API draws are left untouched.
+/// its own controls over the video surface. Provider branding is suppressed as
+/// far as the IFrame API allows: annotations and in-video cards are turned off
+/// (`iv_load_policy=3`) and related videos are restricted. Whatever the embed
+/// still paints — the watermark and the title chrome — is covered by
+/// [LectureYoutubePlayer]'s brand mask.
 YoutubePlayerController createYouTubeIFrameController({
   required String videoId,
   required String languageCode,
@@ -33,6 +36,8 @@ YoutubePlayerController createYouTubeIFrameController({
       enableKeyboard: false,
       enableCaption: false,
       playsInline: true,
+      // Annotations and end cards carry provider branding and outbound links.
+      showVideoAnnotations: false,
       strictRelatedVideos: true,
       interfaceLanguage: language,
       captionLanguage: language,

@@ -2,6 +2,7 @@ import 'package:cources/src/imports/imports.dart';
 
 import '../../../../config/delivered_features.dart';
 import '../../../../services/api/academy_dto.dart';
+import '../../../auth/presentation/providers/session_bloc.dart';
 import '../../../learning/presentation/widgets/medical_ui.dart';
 import '../bloc/my_learning_cubit.dart';
 import 'academy_shared.dart';
@@ -104,11 +105,19 @@ class _LevelCard extends StatelessWidget {
 
   final LevelDto level;
 
+  void _open(BuildContext context) => context.pushNamed(
+        'levelDetails',
+        pathParameters: {'level': level.id},
+      );
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(bottom: AppSpacing.md),
       child: MedicalPanel(
+        // The whole card opens the level, so the header above "Open level" is
+        // tappable too. The button below stays for discoverability.
+        onTap: () => _open(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -136,10 +145,7 @@ class _LevelCard extends StatelessWidget {
               label: 'level.open'.tr(),
               variant: ButtonVariant.outline,
               isFullWidth: true,
-              onPressed: () => context.pushNamed(
-                'levelDetails',
-                pathParameters: {'level': level.id},
-              ),
+              onPressed: () => _open(context),
             ),
             if (!level.locked) ...[
               SizedBox(height: AppSpacing.sm),
@@ -257,29 +263,38 @@ class _LectureRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locked = lecture.locked;
+    // Video needs a real session. A guest sees the lecture in the tree but is
+    // sent to the sign-in prompt instead of the player, which the route gate
+    // would refuse anyway.
+    final guest = context.watch<SessionBloc>().state.isGuest;
     return AppListTile(
       title: lecture.title,
       subtitle: locked
           ? lockMessage(lecture.lockReason)
-          : '${(lecture.durationSeconds / 60).ceil()} ${'mvp.minutes'.tr()}',
+          : guest
+              ? 'mvp.account_required'.tr()
+              : '${(lecture.durationSeconds / 60).ceil()} ${'mvp.minutes'.tr()}',
       leading: Icon(
-        locked
+        locked || guest
             ? Icons.lock_outline
             : lecture.completed
                 ? Icons.check_circle_outline
                 : Icons.play_circle_outline,
-        color: locked ? context.colors.outline : context.colors.primary,
+        color:
+            locked || guest ? context.colors.outline : context.colors.primary,
       ),
       onTap: locked
           ? null
-          : () => context.pushNamed(
-                'dentalLecture',
-                pathParameters: {
-                  'module': module.id,
-                  'lecture': lecture.id,
-                },
-                queryParameters: {'level': level.id},
-              ),
+          : guest
+              ? () => context.push(AppRoutes.authRequired)
+              : () => context.pushNamed(
+                    'dentalLecture',
+                    pathParameters: {
+                      'module': module.id,
+                      'lecture': lecture.id,
+                    },
+                    queryParameters: {'level': level.id},
+                  ),
     );
   }
 }

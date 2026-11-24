@@ -30,6 +30,13 @@ void main() {
       expect(_resolve(session: const SessionUnknown()), isA<StartupWaiting>());
     });
 
+    test('guests launch into the app shell', () {
+      final destination = _resolve(session: const SessionGuest());
+
+      expect(destination, isA<StartupRoute>());
+      expect((destination as StartupRoute).location, AppRoutes.home);
+    });
+
     test('routes unverified users to verification', () {
       final destination = _resolve(
         session: const SessionEmailUnverified(

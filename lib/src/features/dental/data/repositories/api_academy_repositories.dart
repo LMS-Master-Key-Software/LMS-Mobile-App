@@ -1,8 +1,11 @@
+import 'package:fpdart/fpdart.dart';
+
 import '../../../../services/api/academy_dto.dart';
 import '../../../../services/api/api_contract.dart';
 import '../../../../services/api/api_dto.dart';
 import '../../../../services/api/backend_api_client.dart';
 import '../../../../services/api/learning_api_service.dart';
+import '../../../../utils/failure.dart';
 import '../../../../utils/typedefs.dart';
 import '../../domain/repositories/academy_repositories.dart';
 
@@ -124,6 +127,57 @@ class ApiLectureAttachmentsRepository implements LectureAttachmentsRepository {
         ApiContract.lectureAttachmentView(courseId, lectureId, attachmentId),
         decode: (body) => AttachmentViewUrlDto.fromJson(apiData(body)),
       );
+}
+
+/// `GET` and `POST /v1/lectures/{lecture}/asks` — both delivered.
+///
+/// The documented validation is mirrored before the request is sent: an empty
+/// body and an over-long body are rejected locally so a request that the
+/// server would answer with `422` never spends one of the 10 posts a minute
+/// the endpoint allows.
+class ApiLectureAskRepository implements LectureAskRepository {
+  const ApiLectureAskRepository(this._client);
+
+  final BackendApiClient _client;
+
+  @override
+  FutureEither<ApiPage<LectureQuestionDto>> asks(
+    String lectureId, {
+    int page = 1,
+  }) =>
+      _client.request(
+        'GET',
+        ApiContract.lectureAsks(lectureId),
+        query: {'page': page < 1 ? 1 : page},
+        decode: (body) => ApiPage.parse(body, LectureQuestionDto.fromJson),
+      );
+
+  @override
+  FutureEither<LectureQuestionDto> submitAsk(String lectureId, String body) {
+    final trimmed = body.trim();
+    if (trimmed.isEmpty) {
+      return Future.value(left(const ValidationFailure(
+        'The body field is required.',
+        fieldErrors: {
+          'body': ['The body field is required.']
+        },
+      )));
+    }
+    if (trimmed.length > LectureAskRepository.maxBodyLength) {
+      return Future.value(left(const ValidationFailure(
+        'The body field must not be greater than 2000 characters.',
+        fieldErrors: {
+          'body': ['The body field must not be greater than 2000 characters.']
+        },
+      )));
+    }
+    return _client.request(
+      'POST',
+      ApiContract.lectureAsks(lectureId),
+      data: {'body': trimmed},
+      decode: (result) => LectureQuestionDto.fromJson(apiData(result)),
+    );
+  }
 }
 
 class ApiCommentsRepository implements CommentsRepository {

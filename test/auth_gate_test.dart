@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cources/src/features/auth/data/guest_mode_preferences.dart';
 import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/auth/presentation/widgets/auth_gate.dart';
 import 'package:flutter/material.dart';
@@ -7,10 +8,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test_helpers.dart';
 
 void main() {
+  // SessionBloc reads the stored guest-mode choice before resolving the
+  // session; without a mock store that read never answers under test.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   Widget buildApp({
     required FakeAuthRepository repository,
     required GoRouter router,
@@ -40,6 +46,14 @@ void main() {
           builder: (context, state) => AuthGate(
             location: state.uri.toString(),
             child: const Text('protected content'),
+          ),
+        ),
+        GoRoute(
+          path: '/video',
+          builder: (context, state) => AuthGate(
+            location: state.uri.toString(),
+            allowGuest: false,
+            child: const Text('video content'),
           ),
         ),
         GoRoute(
@@ -76,6 +90,43 @@ void main() {
 
     expect(find.text('login screen'), findsOneWidget);
     expect(find.text('protected content'), findsNothing);
+  });
+
+  testWidgets('guests browse protected content', (tester) async {
+    SharedPreferences.setMockInitialValues(
+      {GuestModePreferences.storageKey: true},
+    );
+    final repository = FakeAuthRepository();
+    addTearDown(repository.dispose);
+    final router = buildRouter();
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(buildApp(repository: repository, router: router));
+    await tester.pumpAndSettle();
+
+    expect(find.text('protected content'), findsOneWidget);
+  });
+
+  testWidgets('guests are refused video and sent to the sign-in prompt',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+      {GuestModePreferences.storageKey: true},
+    );
+    final repository = FakeAuthRepository();
+    addTearDown(repository.dispose);
+    Uri? authRequired;
+    final router = buildRouter(onAuthRequired: (uri) => authRequired = uri);
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(buildApp(repository: repository, router: router));
+    await tester.pumpAndSettle();
+
+    router.go('/video');
+    await tester.pumpAndSettle();
+
+    expect(find.text('video content'), findsNothing);
+    expect(find.text('auth required screen'), findsOneWidget);
+    expect(authRequired?.queryParameters['from'], '/video');
   });
 
   testWidgets('verified users see protected content', (tester) async {

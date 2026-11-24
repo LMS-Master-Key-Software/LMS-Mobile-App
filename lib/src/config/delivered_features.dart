@@ -5,11 +5,12 @@ import 'app_config.dart';
 
 /// Which backend features the Laravel API actually serves today.
 ///
-/// Delivered (18 endpoints): auth (login / logout / initial-password / me),
+/// Delivered (20 endpoints): auth (login / logout / initial-password / me),
 /// the learning tree (`/v1/my-levels`, `/v1/levels/{id}`,
 /// `/v1/levels/{id}/start`, `/v1/levels/{id}/progress`, `/v1/modules/{id}`,
-/// `/v1/lectures/{id}`), lecture resources (`/v1/resources/{id}/download`)
-/// and the full assessment attempt lifecycle (`/v1/assessments/{id}`,
+/// `/v1/lectures/{id}`), lecture resources (`/v1/resources/{id}/download`),
+/// lecture asks (`GET` and `POST /v1/lectures/{lecture}/asks`) and the full
+/// assessment attempt lifecycle (`/v1/assessments/{id}`,
 /// `/v1/assessments/{id}/attempts`, and the five `/v1/attempts/{id}` calls).
 ///
 /// Everything else still runs on fixtures. Those entry points stay available
@@ -25,7 +26,8 @@ abstract final class DeliveredFeatures {
   ///
   /// Features behind it: profile update, lecture/module/course comments,
   /// module discussions, quizzes and exams, certificates, the notification
-  /// inbox and the device-change request.
+  /// inbox and the device-change request. Lecture asks are delivered and are
+  /// not behind this flag.
   static bool get undeliveredVisible => _showUndelivered || !kReleaseMode;
 
   /// True when the app is talking to the real Laravel API.

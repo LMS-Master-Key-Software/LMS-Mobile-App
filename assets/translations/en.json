@@ -616,7 +616,7 @@
     "loadingVideo": "Loading video preview",
     "videoUnavailable": "Video is unavailable",
     "noVideoAttached": "This lecture does not have an available video.",
-    "youtubeDemo": "YouTube player demo",
+    "youtubeDemo": "Video player demo",
     "youtubeDemoNotice": "Developer demo only. No Laravel authorization or course access is simulated.",
     "youtubeDemoConfiguration": "Configure a valid embeddable sample video ID in the debug build to try playback.",
     "youtubeDemoUnavailable": "Unable to load the sample video. Check your connection and retry.",
@@ -884,6 +884,8 @@
     "yourQuestion": "Your question",
     "askEmptyHintReadOnly": "Questions from candidates and instructor replies appear here.",
     "questionsHeading": "Questions and replies",
+    "loadMore": "Load more",
+    "askTooLong": "Keep your question under {} characters.",
     "questionSubmitted": "Your question was sent",
     "resourceUnavailable": "This file could not be opened. Try again."
   },

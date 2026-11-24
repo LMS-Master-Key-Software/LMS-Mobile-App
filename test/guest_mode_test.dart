@@ -1,0 +1,72 @@
+import 'package:cources/src/features/auth/presentation/providers/login_cubit.dart';
+import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
+import 'package:cources/src/features/auth/presentation/screens/login_screen.dart';
+import 'package:cources/src/routing/app_routes.dart';
+import 'package:cources/src/theme/theme.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'auth_test_helpers.dart';
+
+void main() {
+  testWidgets('continuing as a guest enters the app without credentials',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await EasyLocalization.ensureInitialized();
+    final repository = FakeAuthRepository();
+    final router = GoRouter(
+      initialLocation: AppRoutes.login,
+      routes: [
+        GoRoute(
+          path: AppRoutes.login,
+          builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.home,
+          builder: (context, state) => const Scaffold(body: Text('guest-home')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    addTearDown(repository.dispose);
+
+    await tester.pumpWidget(EasyLocalization(
+      supportedLocales: const [Locale('en'), Locale('ar')],
+      path: 'assets/translations',
+      fallbackLocale: const Locale('en'),
+      saveLocale: false,
+      child: Builder(
+        builder: (context) => MultiBlocProvider(
+          providers: [
+            BlocProvider<LoginCubit>(create: (_) => LoginCubit(repository)),
+            BlocProvider<SessionBloc>(
+              create: (_) => SessionBloc(repository: repository),
+            ),
+          ],
+          child: ScreenUtilInit(
+            designSize: const Size(375, 812),
+            child: MaterialApp.router(
+              routerConfig: router,
+              theme: buildLightTheme(primaryColorHex: '#3485FF'),
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await settleLocalization(tester);
+    expect(find.byType(LoginScreen), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('login-continue-guest')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('guest-home'), findsOneWidget);
+  });
+}

@@ -1,0 +1,32 @@
+{
+  "message": "Lecture asks retrieved successfully.",
+  "data": [
+    {
+      "id": 42,
+      "body": "What is the difference between the lingual and palatal surfaces?",
+      "created_at": "2026-11-24T08:15:30+00:00",
+      "author": { "id": 7, "name": "Ahmed Ali" }
+    },
+    {
+      "id": 41,
+      "body": "Is the atlas PDF enough for the module exam, or do we need the recorded lecture too?",
+      "created_at": "2026-11-23T17:02:11+00:00",
+      "author": { "id": 12, "name": "Sara M." }
+    },
+    {
+      "id": 40,
+      "body": "Can the instructor repeat the classification part? It was fast.",
+      "created_at": "2026-11-22T09:44:05+00:00",
+      "author": { "id": 7, "name": "Ahmed Ali" }
+    }
+  ],
+  "meta": {
+    "total_Items": 3,
+    "items_Per_Page": 20,
+    "Items_in_page": 3,
+    "current_Page": 1,
+    "last_Page": 1,
+    "next_pageUrl": null,
+    "previous_pageUrl": null
+  }
+}

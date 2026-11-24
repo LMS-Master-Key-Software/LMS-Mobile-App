@@ -1127,16 +1127,29 @@ class AnnouncementDto {
 
 // ───────────────────────────── Lecture Q&A ─────────────────────────────
 
-/// One question a candidate asked on a lecture, with the instructor's reply
-/// when one has been published.
+/// One ask a candidate posted on a lecture.
 ///
-/// Shape of `GET /v1/lectures/{lecture}/questions`. Not delivered yet — see
-/// `PendingLectureAskRepository`.
+/// Shape of `GET /v1/lectures/{lecture}/asks` and of the `data` a successful
+/// `POST` to the same path returns:
+///
+/// ```json
+/// { "id": 42, "body": "…", "created_at": "2026-11-24T08:15:30+00:00",
+///   "author": { "id": 7, "name": "Ahmed Ali" } }
+/// ```
+///
+/// The delivered contract carries no reply, so [answer] stays `null` against
+/// the real API; it is parsed when present so an embedded reply would render
+/// without a client change.
+///
+/// [authorId] is the author's id as digits, which is how the screen decides
+/// whether an ask is the signed-in candidate's own — the payload carries no
+/// `is_mine` flag.
 class LectureQuestionDto {
   const LectureQuestionDto({
     required this.id,
     required this.body,
     required this.authorName,
+    this.authorId,
     this.askedAt,
     this.answer,
     this.isMine = false,
@@ -1145,22 +1158,40 @@ class LectureQuestionDto {
   final String id;
   final String body;
   final String authorName;
+
+  /// `author.id`. `null` only when the payload omits the author object.
+  final String? authorId;
   final DateTime? askedAt;
 
-  /// The instructor's reply. `null` while the question is still unanswered —
-  /// a normal state, not an error.
+  /// The instructor's reply, when the payload carries one. `null` is the
+  /// normal state — a normal state, not an error.
   final LectureAnswerDto? answer;
+
+  /// Server-declared ownership, kept for payloads that send `is_mine`. The
+  /// delivered contract does not, so prefer [isAuthoredBy].
   final bool isMine;
 
   bool get isAnswered => answer != null;
 
+  /// Whether [userId] wrote this ask. Falls back to the server flag when the
+  /// author id is missing, and ids are compared as digits because `/v1/me`
+  /// reports the id as a string while the ask payload reports a number.
+  bool isAuthoredBy(String? userId) {
+    if (authorId == null || userId == null || userId.isEmpty) return isMine;
+    return authorId == userId;
+  }
+
   factory LectureQuestionDto.fromJson(Object? body) {
     final json = apiObject(body);
     final reply = json['answer'] ?? json['reply'];
+    final author = json['author'] is Map ? apiObject(json['author']) : null;
     return LectureQuestionDto(
       id: requiredString(json, 'id'),
       body: requiredString(json, 'body'),
-      authorName: optionalString(json, 'author_name') ?? '—',
+      authorName: (author == null ? null : optionalString(author, 'name')) ??
+          optionalString(json, 'author_name') ??
+          '—',
+      authorId: author == null ? null : optionalString(author, 'id'),
       askedAt:
           optionalDate(json, 'asked_at') ?? optionalDate(json, 'created_at'),
       answer: reply == null ? null : LectureAnswerDto.fromJson(reply),

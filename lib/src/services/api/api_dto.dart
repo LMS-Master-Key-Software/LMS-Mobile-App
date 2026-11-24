@@ -38,6 +38,9 @@ class ApiPage<T> {
   final int lastPage;
   final int total;
 
+  /// Whether another page follows this one.
+  bool get hasMore => currentPage < lastPage;
+
   factory ApiPage.parse(Object? body, T Function(Object?) parseItem) {
     final root = apiObject(body);
     final rawItems = root['data'];
@@ -45,16 +48,27 @@ class ApiPage<T> {
       throw const ServerFailure('Invalid API response: expected a list.');
     }
     final meta = root['meta'] is Map ? apiObject(root['meta']) : root;
-    int number(String snake, String camel) {
-      final value = meta[snake] ?? meta[camel];
-      if (value is int) return value;
-      if (value is String) return int.tryParse(value) ?? 0;
-      return 0;
+    // The meta block is not spelled consistently across the API: the lecture
+    // asks endpoint sends `current_Page` / `last_Page` / `total_Items`, so
+    // every spelling a delivered endpoint uses is accepted here rather than
+    // in each repository.
+    int number(List<String> keys, {int fallback = 0}) {
+      for (final key in keys) {
+        final value = meta[key];
+        if (value is int) return value;
+        if (value is String) {
+          final parsed = int.tryParse(value);
+          if (parsed != null) return parsed;
+        }
+      }
+      return fallback;
     }
 
-    final currentPage = number('current_page', 'currentPage');
-    final lastPage = number('last_page', 'lastPage');
-    final total = number('total', 'total');
+    final currentPage =
+        number(const ['current_page', 'currentPage', 'current_Page']);
+    final lastPage = number(const ['last_page', 'lastPage', 'last_Page']);
+    final total =
+        number(const ['total', 'total_items', 'total_Items', 'totalItems']);
     if (currentPage < 1 || lastPage < currentPage || total < 0) {
       throw const ServerFailure('Invalid API pagination metadata.');
     }

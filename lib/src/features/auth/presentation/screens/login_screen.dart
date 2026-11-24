@@ -3,6 +3,7 @@ import 'package:cources/src/features/auth/presentation/helpers/auth_failure_mess
 import 'package:cources/src/features/auth/presentation/helpers/auth_validators.dart';
 import 'package:cources/src/features/auth/presentation/providers/auth_bloc.dart';
 import 'package:cources/src/features/auth/presentation/providers/login_cubit.dart';
+import 'package:cources/src/features/auth/presentation/providers/session_bloc.dart';
 import 'package:cources/src/features/auth/presentation/widgets/auth_error_banner.dart';
 import 'package:cources/src/features/auth/presentation/widgets/auth_page_shell.dart';
 
@@ -42,6 +43,13 @@ class _LoginScreenState extends State<LoginScreen> {
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
+  }
+
+  /// Enters the app without credentials. Guest mode browses only: the lecture
+  /// player refuses it, see `AuthGate.allowGuest`.
+  void _continueAsGuest() {
+    context.read<SessionBloc>().add(const SessionGuestRequested());
+    context.go(AppRoutes.home);
   }
 
   String _withFrom(String path) {
@@ -200,6 +208,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   isLoading: loading,
                   height: ButtonSize.large,
                   isFullWidth: true,
+                ),
+              ),
+              SizedBox(height: AppSpacing.sm),
+              StaggeredEntrance(
+                index: 5,
+                child: AppTextButton(
+                  key: const Key('login-continue-guest'),
+                  label: 'mvp.continue_guest'.tr(),
+                  onPressed: loading ? null : _continueAsGuest,
                 ),
               ),
             ],

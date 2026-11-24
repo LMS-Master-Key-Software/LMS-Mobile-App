@@ -1,6 +1,6 @@
 /// Endpoint paths.
 ///
-/// The 18 paths the Laravel API serves today are marked DELIVERED below.
+/// The 20 paths the Laravel API serves today are marked DELIVERED below.
 /// Everything else is a client-side proposal kept for the screens that are
 /// still behind `DeliveredFeatures.undeliveredVisible`; those paths 404.
 abstract final class ApiContract {
@@ -39,6 +39,14 @@ abstract final class ApiContract {
 
   /// `GET /v1/levels/{level}/progress` — `data: null` means "not started".
   static String levelProgress(String id) => '${level(id)}/progress';
+
+  /// `GET /v1/lectures/{lecture}/asks?page={n}` lists the lecture's asks —
+  /// 20 per page, newest first — and `POST` to the same path creates one.
+  ///
+  /// The POST is rate-limited to 10 requests per minute per user, which comes
+  /// back as `429 Too Many Attempts.` with `Retry-After`.
+  static String lectureAsks(String lectureId) =>
+      '${lectureById(lectureId)}/asks';
   static const courses = '/v1/courses';
   static const myCourses = '/v1/candidate/courses';
   static const entitlements = '/v1/candidate/entitlements';
@@ -94,11 +102,6 @@ abstract final class ApiContract {
       '/v1/lectures/${Uri.encodeComponent(id)}';
   static String resourceDownload(String id) =>
       '/v1/resources/${Uri.encodeComponent(id)}/download';
-
-  /// Lecture Q&A, keyed by the lecture alone: `GET` lists the questions with
-  /// their instructor replies, `POST` submits a new question.
-  static String lectureQuestions(String lectureId) =>
-      '${lectureById(lectureId)}/questions';
 
   /// Lecture PDF attachments.
   static String lectureAttachments(String courseId, String lectureId) =>
